@@ -1,33 +1,38 @@
-# Snake the Box · Worldfold
-
-A continuous, non-linear puzzle world built from the original **Snake the Box** implementation. It uses the original grid movement, body/box rules, Canvas materials, WebGL CRT filter and Web Audio foundation.
+# Snack the Box — Continuous World
 
 **Play:** https://cosmosoul.github.io/snake-the-box-world/
 
-The overworld connects 23 rooms across six physical circuits and a final central fold. It contains 55 revisitable puzzle spaces (45 original interiors integrated into the world, 10 newly authored folds), plus 14 two-way shortcuts. The world itself is a puzzle: bodies cross room seams, portal pairs share logical positions, and the atlas box physically changes a distant portal endpoint. No numbered stages, skill tree, or written solution prompts are used in play.
+This is a structural rebuild of the world edition. It uses the original Snack the Box Canvas artwork, CRT presentation, grid movement and Web Audio foundations.
+
+There is a single persistent tile space: 2,339 connected floor cells, 29 physical chokepoint gates and branching routes with return paths. There are no numbered levels, room entrances, pocket instances or level completion flags. Boxes and snake segments remain where they were moved. Circuit gates read the live state of matching physical targets; exact-length gates, fragile floors, growth, body cutting, paint, bombs and portal pairs interact across the world. The discovered-world map never teleports the player.
 
 ## Controls
 
-- WASD or arrow keys: movement
-- Z / R / Space: undo
-- E: restore the current space
-- Q: return to the current anchor
-- M: discovered-world map
-- Esc: pause and sound settings
+- WASD or arrow keys — move
+- Z, R or Space — undo
+- M — discovered-world map
+- Esc — pause, volume settings and confirmed world reset
 
-Progress is automatically saved in localStorage. Sound is generated in Web Audio, using original region-dependent harmonies and a continuous musical clock. No external music or asset service is required.
+Touch controls are available on small screens. Progress and undo history are automatically saved in localStorage, independently from the previous level-based edition.
 
-## Development
+## Implementation
 
-Serve the repository root with any static server, or open `index.html` locally. No build step and no dependencies are needed.
+No build step or dependencies; serve the repository root using any static HTTP server.
 
-The original game engine remains in `index.html`, original room geometry in `levels.js`, the new connected map and authored interiors in `world-data.js`, and world streaming, persistence, circuit logic and sound in `world.js`. Styles are in `world.css`.
+- `art.js`: adapted original Canvas drawing routines
+- `audio.js`: original procedural Web Audio foundation
+- `world-data.js`: global authored geometry, targets, objects and circuits
+- `engine.js`: deterministic movement, physical rules and inverse-delta undo
+- `world.js`: camera, renderer, inputs, explored map and persistence
+- `world.css`: responsive original-style interface
 
-Automated checks execute the actual game mechanics in a deterministic JavaScript environment:
+## Verification
 
 ```sh
-node tests/test_routes.cjs
-node tests/test_surface.cjs
+node tests/test_continuous.cjs
+node tests/test_topology.cjs
 ```
 
-These checks cover the 10 new fold solutions, surface relay interactions, persistence, mounting all 55 folds and undo. Full-length human playtesting and visual/browser regression testing remain recommended before a final commercial release.
+The second test verifies every floor tile belongs to a single connected component, validates the physical gate chokepoints, exercises the growth/fragile-floor branch and checks persistent undo. The first test walks a complete solution through the continuous world (569 moves). Its generated route is a spoiler and lives only in the test directory.
+
+Desktop and mobile interface states were screenshot-tested in Chromium. A full browser traversal and save/reload/undo regression passed. Human first-play length, difficulty pacing and commercial readiness have not yet been validated.

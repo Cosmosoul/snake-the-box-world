@@ -1,176 +1,181 @@
-/* Worldfold — continuous-world topology, authored relay rooms and fold interiors.
-   Original levels remain the geometry of folded spaces, not a selectable level list. */
-(function(){
+/* One global tile plane. Every coordinate survives walking into another area.
+   No room IDs, entry nodes, level loads or pocket instances. */
+(function(root){
 'use strict';
-const W=11,H=9,CELL=80;
-const colors=['white','red','orange','green','blue','purple'];
-const themeColor={root:'white',growth:'green',number:'orange',fold:'blue',space:'purple',mirror:'black',pigment:'red',final:'white'};
-const palette={root:'#b0c5c3',growth:'#5cc668',number:'#f0a030',fold:'#5a9ae0',space:'#b065d8',mirror:'#a5aecb',pigment:'#e05555',final:'#e3d3a4'};
-const layout=[
- ['glass',-2,-2,'pigment',[39,40]],['mirror',-1,-2,'mirror',[21,34,27]],['echo',0,-2,'fold',[13,26]],['fold',1,-2,'fold',[11,12]],['number',2,-2,'number',[35,42,43,44]],
- ['orbit',-2,-1,'space',[37,38]],['shrine',-1,-1,'space',[15,17,18]],['portal',0,-1,'fold',[23]],['spire',1,-1,'number',[8,7,9]],['dial',2,-1,'number',[28,10,41]],
- ['atlas',-2,0,'space',[19,36,20]],['cart',-1,0,'space',[14,16]],['atrium',0,0,'root',[0,1]],['coil',1,0,'growth',[30,31,29]],['loom',2,0,'growth',[5,32,24]],
- ['dye',-2,1,'pigment',[]],['vault',-1,1,'pigment',[]],['basin',0,1,'root',[3,4,2]],['knot',1,1,'growth',[22,33]],['tail',2,1,'growth',[25,6]],
- ['deep',-2,2,'final',[]],['crown',-1,2,'final',[]],['origin',0,2,'final',[]]
-];
-const meta=Object.fromEntries(layout.map(([id,x,y,region,ids])=>[id,{id,x,y,region,folds:ids.map(n=>'p'+n),arches:[],wells:[],springs:[],relays:[],decor:[],links:{}}]));
-const grid=(w,h)=>Array.from({length:h},()=>Array(w).fill(null));
-const mkRoom=(id,w=W,h=H)=>({id,w,h,terrain:grid(w,h),objects:grid(w,h)});
-const rooms=layout.map(([id])=>mkRoom(id));
-const room=id=>rooms.find(r=>r.id===id);
-const set=(id,x,y,t)=>room(id).terrain[y][x]=t;
-const obj=(id,x,y,o)=>room(id).objects[y][x]=o;
-const wall=(id,pts)=>pts.forEach(([x,y])=>set(id,x,y,{t:'wall'}));
-const bean=(id,x,y,c='white')=>obj(id,x,y,{o:'bean',color:c});
-const box=(id,x,y,c)=>obj(id,x,y,{o:'box',color:c});
-const bottle=(id,x,y,c)=>obj(id,x,y,{o:'paintbottle',color:c});
-const bomb=(id,x,y)=>obj(id,x,y,{o:'bomb'});
-const target=(id,x,y,c,signal)=>{set(id,x,y,{t:'target',color:c,signal});if(signal)meta[id].relays.push({x,y,signal,color:c});};
-const door=(id,x,y,n)=>set(id,x,y,{t:'door',n});
-const crumble=(id,x,y,n)=>set(id,x,y,{t:'crumble',n});
-const spring=(id,x,y,c='white')=>{bean(id,x,y,c);meta[id].springs.push({x,y,color:c});};
-const well=(id,x,y)=>meta[id].wells.push({x,y});
-const portal=(id,x,y,code,c)=>obj(id,x,y,{o:'portal',code,color:c});
-const byCoord=Object.fromEntries(layout.map(([id,x,y])=>[x+','+y,id]));
-const edges=[];
-function link(a,b,gate=null){
- const A=meta[a],B=meta[b],dx=B.x-A.x,dy=B.y-A.y;
- if(Math.abs(dx)+Math.abs(dy)!==1) throw Error('Nonadjacent edge '+a+' '+b);
- const da=dx===1?'right':dx===-1?'left':dy===1?'down':'up',db={right:'left',left:'right',up:'down',down:'up'}[da];
- const id=a+'~'+b;
- A.links[da]={to:b,edge:id,gate}; B.links[db]={to:a,edge:id,gate};
- edges.push({id,a,b,da,db,gate});
- if(gate){for(const [rid,dir] of [[a,da],[b,db]]){
-  const p=dir==='left'?[0,4]:dir==='right'?[10,4]:dir==='up'?[5,0]:[5,8];
-  set(rid,p[0],p[1],{t:'door',n:gate.kind==='length'?gate.n:1,wgate:id});
- }}
-}
-const length=n=>({kind:'length',n,color:'white'});
-const sig=(key,color='green')=>({kind:'signal',key,color});
-const core=(key,color)=>({kind:'core',key,color});
-const final={kind:'final',color:'white'};
-// The topology is a ring with branches and return routes. The south vault can be
-// seen immediately but can be reached via six separate physical circuits.
-link('atrium','coil');link('atrium','basin');link('atrium','portal',length(3));link('atrium','cart',sig('atlasPlate','purple'));
-link('coil','loom',length(2));link('coil','knot');link('loom','tail');link('knot','tail',sig('tailPlate','green'));link('basin','knot');
-link('loom','dial',length(3));link('dial','spire');link('dial','number',sig('measurePlate','orange'));link('spire','fold',length(2));link('number','fold');
-link('spire','portal');link('portal','echo',sig('aliasPlate','blue'));link('echo','fold');link('portal','shrine',sig('aliasPlate','blue'));link('echo','mirror',length(1));
-link('shrine','mirror');link('shrine','cart');link('cart','atlas',sig('atlasPlate','purple'));link('atlas','orbit');link('orbit','shrine',core('space','purple'));
-link('orbit','glass');link('mirror','glass',sig('mirrorPlate','black'));link('atlas','dye',length(2));
-link('dye','vault',sig('pigmentPlate','red'));link('cart','vault',sig('pigmentPlate','red'));link('basin','vault',core('pigment','red'));
-link('dye','deep');link('deep','crown',final);link('vault','crown',final);link('basin','origin',final);link('origin','crown');
-// A few original-style floor arrangements teach the same rules on the traversable map.
-wall('atrium',[[1,1],[9,1],[1,7],[9,7],[3,1],[7,1]]);well('atrium',5,5);spring('atrium',3,4);spring('atrium',7,4);target('atrium',5,2,'white',null);
-wall('basin',[[3,2],[7,2],[3,6],[7,6]]);well('basin',5,5);spring('basin',3,4);spring('basin',7,4);
-wall('coil',[[3,3],[3,5],[7,3],[7,5]]);box('coil',4,4,'red');target('coil',6,4,'red','coilPlate');well('coil',5,6);spring('coil',3,4);spring('coil',7,4);spring('coil',4,6,'red');target('coil',5,7,'red','spanPlate');
-wall('loom',[[2,3],[2,5],[8,3],[8,5],[4,2],[6,6]]);well('loom',5,6);spring('loom',3,4);spring('loom',5,3);spring('loom',7,4);
-wall('knot',[[3,3],[7,3],[3,5],[7,5]]);well('knot',5,6);spring('knot',3,4,'red');spring('knot',7,4,'green');target('knot',5,1,'white','spanPlate');
-wall('tail',[[3,3],[5,3],[7,3],[3,5],[5,5],[7,5]]);well('tail',5,6);spring('tail',4,4,'red');target('tail',6,4,'red','tailPlate');target('tail',7,4,'white','tailPlate');spring('tail',2,4);
-wall('spire',[[3,2],[3,3],[3,5],[3,6],[7,2],[7,3],[7,5],[7,6]]);well('spire',5,6);spring('spire',4,4);spring('spire',6,4);spring('spire',5,2);
-wall('dial',[[5,1],[5,2],[5,3],[5,5],[5,6],[5,7]]);door('dial',5,4,3);well('dial',3,6);spring('dial',2,4);spring('dial',4,4);target('dial',7,4,'white','measurePlate');well('dial',8,6);spring('dial',8,4);
-wall('number',[[3,3],[7,3],[3,5],[7,5]]);crumble('number',4,4,3);crumble('number',5,4,2);crumble('number',6,4,3);well('number',5,6);spring('number',2,4);spring('number',8,4);
-wall('portal',[[3,3],[3,5],[7,3],[7,5]]);box('portal',4,4,'red');portal('portal',6,4,'world-alias','purple');target('portal',6,4,'red','aliasPlate');well('portal',5,6);spring('portal',2,4);spring('portal',8,4);
-wall('echo',[[3,2],[7,2],[3,6],[7,6]]);portal('echo',2,4,'world-echo','blue');portal('echo',8,4,'world-echo','blue');portal('echo',8,6,'world-alias','purple');target('echo',8,6,'red','aliasPlate');well('echo',5,5);spring('echo',5,3);
-wall('fold',[[3,3],[7,3],[3,5],[7,5]]);well('fold',5,6);spring('fold',4,4);spring('fold',6,4);
-wall('cart',[[3,3],[7,3],[3,5],[7,5]]);box('cart',4,4,'purple');target('cart',6,4,'purple','atlasPlate');box('cart',6,2,'orange');target('cart',6,3,'orange','atlasPlate');well('cart',5,6);spring('cart',2,4);portal('cart',5,2,'atlas-hub','purple');meta.cart.decor.push({x:8,y:4,kind:'atlasSocket',color:'purple'});
-wall('atlas',[[3,2],[7,2],[3,6],[7,6]]);well('atlas',5,5);spring('atlas',3,4);spring('atlas',7,4);portal('atlas',5,2,'atlas-a','purple');
-wall('orbit',[[2,3],[2,5],[8,3],[8,5]]);well('orbit',5,5);spring('orbit',3,4);spring('orbit',7,4);
-wall('shrine',[[3,3],[7,3],[3,5],[7,5]]);well('shrine',5,6);spring('shrine',2,4);spring('shrine',8,4);
-wall('mirror',[[3,3],[7,3],[3,5],[7,5],[1,5],[9,5],[1,7],[9,7]]);well('mirror',5,5);spring('mirror',3,4);spring('mirror',7,4);target('mirror',6,6,'black','mirrorPlate');portal('mirror',5,2,'atlas-b','purple');
-wall('glass',[[2,3],[8,3],[2,5],[8,5]]);well('glass',5,5);spring('glass',3,4);spring('glass',7,4);
-wall('dye',[[3,3],[7,3],[3,5],[7,5]]);box('dye',4,4,'red');bottle('dye',6,4,'blue');target('dye',8,4,'blue','pigmentPlate');well('dye',5,6);spring('dye',2,4);
-wall('vault',[[3,2],[7,2],[3,6],[7,6]]);well('vault',5,6);spring('vault',3,4);spring('vault',7,4);
-wall('origin',[[3,3],[7,3],[3,5],[7,5]]);well('origin',5,6);spring('origin',3,4);spring('origin',7,4);
-wall('deep',[[3,3],[7,3],[3,5],[7,5]]);well('deep',5,6);spring('deep',3,4);spring('deep',7,4);
-wall('crown',[[2,3],[2,5],[8,3],[8,5],[4,2],[6,2],[4,6],[6,6]]);well('crown',5,6);spring('crown',3,4);spring('crown',7,4);
-// Keep the inner approach to each physical boundary open.
-for(const m of Object.values(meta))for(const dir of Object.keys(m.links)){const p=dir==='left'?[1,4]:dir==='right'?[9,4]:dir==='up'?[5,1]:[5,7];if(room(m.id).terrain[p[1]][p[0]]?.t==='wall')room(m.id).terrain[p[1]][p[0]]=null;}
-// New hand-authored folds. The mechanics are present from the start; there are no
-// ability pickups. An interior crossing changes geometry, never the verb set.
-function chamber(id,region,ascii,targets=[],extras={}){
- const h=ascii.length,w=ascii[0].length,r=mkRoom(id+'-r',w,h);let start={roomId:r.id,x:1,y:1,facing:'right',bodyColors:[]};
- const bc={r:'red',g:'green',b:'blue',w:'white',p:'purple',o:'orange'};
- ascii.forEach((row,y)=>{if(row.length!==w)throw Error(id+' row '+y);[...row].forEach((v,x)=>{
-  if(v==='#')r.terrain[y][x]={t:'wall'};
-  else if(v==='@')start={...start,x,y};
-  else if(v==='!')r.objects[y][x]={o:'bomb'};
-  else if(v==='*')r.terrain[y][x]={t:'crumble',n:2};
-  else if('123456'.includes(v))r.terrain[y][x]={t:'door',n:+v};
-  else if(bc[v])r.objects[y][x]={o:'bean',color:bc[v]};
-  else if(bc[v.toLowerCase()])r.objects[y][x]={o:'box',color:bc[v.toLowerCase()]};
- });});
- targets.forEach(([x,y,color])=>r.terrain[y][x]={t:'target',color});
- (extras.objects||[]).forEach(([x,y,o])=>r.objects[y][x]=o);
- if(extras.start)Object.assign(start,extras.start);
- return {id,region,rooms:[r],layout:[{roomId:r.id,x:0,y:0}],start,shadows:(extras.shadows||[]).map(s=>({...s,roomId:r.id})),passageWidth:3};
-}
-const created={};
-created.braid=chamber('braid','growth',[
- '#########','#.......#','#.r.b...#','#.......#','#@.###..#','#.......#','#########'
-],[[5,5,'red'],[6,5,'blue'],[7,5,'white']]);
-created.measure=chamber('measure','number',[
- '#########','#...#...#','#w..#...#','#@w.3...#','#...#...#','#...#...#','#########'
-],[[5,3,'white'],[6,3,'white'],[7,3,'white']]);
-created.alias=chamber('alias','fold',[
- '#########','#.......#','#.......#','#@.R....#','#...#...#','#.......#','#########'
-],[[5,3,'red'],[7,5,'red'],[2,5,'white']],{objects:[[5,3,{o:'portal',color:'purple',code:'a'}],[7,5,{o:'portal',color:'purple',code:'a'}]]});
-created.dyealias=chamber('dyealias','pigment',[
- '###########','#.........#','#.........#','#@.R......#','#....#....#','#.........#','###########'
-],[[7,3,'blue'],[9,5,'blue'],[2,5,'white']],{objects:[[5,3,{o:'paintbottle',color:'blue'}],[7,3,{o:'portal',color:'blue',code:'d'}],[9,5,{o:'portal',color:'blue',code:'d'}]]});
-created.fragile=chamber('fragile','number',[
- '#########','#########','#########','#..@*...#','#########','#########','#########'
-],[[3,3,'blue'],[7,3,'white']],{start:{bodyColors:['red','blue'],facing:'right'}});
-created.reflect=chamber('reflect','mirror',[
- '#########','#.......#','#.......#','#@......#','#.......#','#.......#','#########'
-],[[5,3,'white'],[5,5,'black']],{shadows:[{x:1,y:5,facing:'right',bodyColors:[]}]});
-// The worldboxes live in the anchor room. Sliding the violet room one tile left
-// opens a passage that was a wall one turn earlier. The room remains aligned.
-(function(){const a=mkRoom('topology-a',7,7),b=mkRoom('topology-b',7,7);a.objects[2][2]={o:'worldbox',roomId:a.id,color:'orange'};a.objects[2][4]={o:'worldbox',roomId:b.id,color:'purple'};b.terrain[4][4]={t:'target',color:'white'};created.topology={id:'topology',region:'space',rooms:[a,b],layout:[{roomId:a.id,x:0,y:0},{roomId:b.id,x:7*CELL*2,y:0}],start:{roomId:a.id,x:5,y:2,facing:'left',bodyColors:[]},shadows:[],passageWidth:3};})();
-created.confluence=chamber('confluence','final',[
- '#############','#.....#.....#','#.....#.....#','#@.R..#.....#','#.....#.....#','#.....#.....#','#.....#.....#','#############'
-],[[5,3,'blue'],[9,3,'blue'],[10,5,'white']],{objects:[[4,3,{o:'paintbottle',color:'blue'}],[5,3,{o:'portal',color:'blue',code:'c'}],[9,3,{o:'portal',color:'blue',code:'c'}],[3,5,{o:'portal',color:'orange',code:'z'}],[9,5,{o:'portal',color:'orange',code:'z'}]]});
-created.cross=chamber('cross','final',[
- '###########','#.........#','#..r......#','#.........#','#@..###...#','#.........#','#..b......#','#.........#','###########'
-],[[7,3,'red'],[8,3,'blue'],[9,3,'white']],{objects:[[2,6,{o:'portal',color:'purple',code:'x'}],[7,5,{o:'portal',color:'purple',code:'x'}]]});
-created.stitch=chamber('stitch','final',[
- '###########','#....#....#','#.w..#....#','#@w..3....#','#....#....#','#....#....#','###########'
-],[[7,3,'white'],[8,3,'white'],[9,3,'white']],{objects:[[3,5,{o:'portal',color:'blue',code:'s'}],[9,5,{o:'portal',color:'blue',code:'s'}]]});
-// Relays have no item/ability reward: they are persistent physical circuits.
-const original=window.LEVELS.levels;const folds={};
-for(let i=0;i<original.length;i++)folds['p'+i]={...structuredClone(original[i]),worldId:'p'+i,original:true};
-for(const [id,l] of Object.entries(created))folds[id]={...l,worldId:id,original:false};
-// Fold placement and shortcut endpoints. Each is an independently revisitable
-// place with a physical doorway; some open a second doorway across the map.
-const additions={coil:['braid'],spire:['measure'],echo:['alias'],dye:['dyealias'],number:['fragile'],mirror:['reflect'],atlas:['topology'],origin:['confluence'],deep:['cross'],vault:['stitch']};
-Object.entries(additions).forEach(([id,ids])=>meta[id].folds.push(...ids));
-const coreRequirements={
- growth:['p5','p22','p25','p33','braid','coilPlate','tailPlate','spanPlate'],
- number:['p7','p9','p28','p35','p42','p44','measure','fragile','measurePlate'],
- fold:['p11','p12','p13','p23','p26','alias','aliasPlate'],
- space:['p14','p15','p18','p19','p36','p37','p38','topology','atlasPlate'],
- mirror:['p21','p34','p27','reflect','mirrorPlate'],
- pigment:['p39','p40','dyealias','pigmentPlate']
-};
-const required=new Set(Object.values(coreRequirements).flat().concat(['confluence','cross','stitch']));
-const candidates=[[2,2],[8,2],[2,6],[8,6],[5,1],[5,7],[1,2],[9,6],[1,6],[9,2],[4,1],[6,7]];
-const archByFold={};
-for(const m of Object.values(meta)){
- const r=room(m.id);let slot=0;
- for(const fid of m.folds){
-  let p;while(slot<candidates.length){const q=candidates[slot++];if(!r.terrain[q[1]][q[0]]&&!r.objects[q[1]][q[0]]&&!m.wells.some(v=>v.x===q[0]&&v.y===q[1])&&!m.springs.some(v=>v.x===q[0]&&v.y===q[1])){p=q;break;}}
-  if(!p)throw Error('No arch tile for '+fid+' in '+m.id);
-  const a={x:p[0],y:p[1],fid,room:m.id,required:required.has(fid),region:m.region,color:themeColor[m.region]};m.arches.push(a);archByFold[fid]=a;
- }
-}
-// A solved fold can expose its far-side door, so puzzle chambers can become
-// travel shortcuts rather than dangling dead ends.
-const shortcuts={'p3':'knot','p5':'spire','p7':'fold','p15':'orbit','p16':'portal','p24':'dial','p26':'mirror','p34':'glass','p38':'dye','p40':'vault','p44':'echo','confluence':'crown','cross':'crown','stitch':'crown'};
-const farByFold={};
-for(const m of Object.values(meta))m.farArches=[];
-const farCandidates=[[1,2],[9,6],[1,6],[9,2],[4,1],[6,7],[1,3],[9,5],[2,1],[8,7],[4,7],[6,1]];
-for(const [fid,dest] of Object.entries(shortcuts)){const m=meta[dest],r=room(dest),p=farCandidates.find(([x,y])=>!r.terrain[y][x]&&!r.objects[y][x]&&![...m.arches,...m.farArches,...m.wells,...m.springs,...m.decor].some(a=>a.x===x&&a.y===y));if(!p)throw Error('No far arch in '+dest);const a={x:p[0],y:p[1],fid,room:dest,required:false,region:m.region,color:themeColor[m.region],far:true};m.farArches.push(a);farByFold[fid]=a;}
+const key=(x,y)=>x+','+y, floor=new Set(), stone=new Set(), terrain={}, objects={}, circuits={}, wires=[], regions=[];
+const put=(x,y)=>{floor.add(key(x,y));stone.delete(key(x,y));};
+const rect=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++)put(i,j)};
+const cut=(x,y,w,h)=>{for(let j=y;j<y+h;j++)for(let i=x;i<x+w;i++){floor.delete(key(i,j));stone.add(key(i,j))}};
+const path=(...pts)=>{for(let i=1;i<pts.length;i++){let [x,y]=pts[i-1], [a,b]=pts[i];if(x!==a&&y!==b)throw Error('Diagonal corridor');while(x!==a||y!==b){put(x,y);x+=Math.sign(a-x);y+=Math.sign(b-y)}put(a,b)}};
+const area=(name,x,y,w,h)=>{rect(x,y,w,h);regions.push({name,x,y,w,h})};
+const obj=(x,y,o)=>{put(x,y);objects[key(x,y)]=o};
+const box=(x,y,color)=>obj(x,y,{o:'box',color});
+const bean=(x,y,color='white')=>obj(x,y,{o:'bean',color});
+const bottle=(x,y,color)=>obj(x,y,{o:'paintbottle',color});
+const bomb=(x,y)=>obj(x,y,{o:'bomb'});
+const portal=(x,y,color,code)=>obj(x,y,{o:'portal',color,code});
+const fragile=(x,y,n)=>{put(x,y);terrain[key(x,y)]={t:'crumble',n}};
+const target=(x,y,color,circuit)=>{put(x,y);const p=key(x,y);terrain[p]={t:'target',color,circuit};if(circuit)(circuits[circuit]??=[]).push(p);};
+const gate=(x,y,id)=>{put(x,y);terrain[key(x,y)]={t:'door',circuit:id,color:null}};
+const length=(x,y,n)=>{put(x,y);terrain[key(x,y)]={t:'door',n}};
+const wire=(id,...points)=>wires.push({id,points});
+// The central excavation is the only starting point, but it is not a hub menu.
+// The red relay is visible together with the exit it actually powers.
+area('atrium',29,25,16,12);
+cut(29,25,3,2);cut(42,25,3,2);cut(29,35,3,2);cut(42,35,3,2);
+cut(35,30,1,3);cut(40,32,1,2);cut(31,33,2,1);cut(42,29,1,3);cut(40,26,1,1);
+box(32,28,'red');target(36,28,'red','atrium');
+path([37,25],[37,20],[37,18]);gate(37,23,'atrium');
+wire('atrium',[36,28],[37,28],[37,23]);
+// Central gallery splits in both directions before the first lock.
+path([29,31],[24,31],[22,31]);path([44,31],[51,31]);
+path([37,36],[37,43],[37,45]);gate(37,41,'confluence');
+// West: the split gallery. Two boxes have different routes around the same wall.
+// The second parallel slot is glimpsed on the return route, so the player can
+// move boxes across the gallery rather than reset a challenge.
+area('split',7,25,17,13);
+cut(7,25,3,2);cut(21,25,3,2);cut(7,35,3,3);cut(21,35,3,3);
+cut(15,26,1,4);cut(15,32,1,4);cut(10,32,3,1);cut(18,29,3,1);
+box(11,28,'blue');box(12,34,'green');
+target(19,27,'blue','split');target(19,34,'green','split');
+// A separate line/target is visible beside the exit. It will be powered by
+// the same transported piece only AFTER the player understands the tradeoff.
+target(21,32,'blue','westReturn');
+path([15,25],[15,20]);gate(15,23,'split');
+wire('split',[19,27],[18,27],[18,25],[15,25],[15,23]);
+wire('split',[19,34],[20,34],[20,31],[17,31],[17,25],[15,25]);
+path([11,37],[11,44]);gate(11,40,'westReturn');
+wire('westReturn',[21,32],[21,36],[16,36],[16,37],[11,37],[11,40]);
+// Northwest dye + portal galleries, connected directly to the north passage.
+// The paired targets are satisfied by one box, not two different keys.
+area('prism',9,7,18,14);
+cut(9,7,3,2);cut(23,7,4,2);cut(9,19,3,2);cut(24,19,3,2);
+cut(18,8,1,5);cut(18,15,1,5);cut(12,15,4,1);cut(21,16,3,1);
+box(12,13,'purple');portal(16,13,'purple','p1');portal(23,11,'purple','p1');
+target(16,13,'purple','alias');target(23,11,'purple','alias');
+box(13,18,'red');bottle(17,18,'orange');target(20,18,'orange','amber');
+path([26,13],[31,13]);gate(29,13,'alias');
+wire('alias',[16,13],[18,13],[23,13],[26,13],[29,13]);wire('alias',[23,11],[23,13]);
+wire('amber',[20,18],[20,20],[15,20],[15,23]);
+// North: a physically shared junction. Opening one way gives new approaches to
+// the west and east, so earlier box configurations are revisited.
+area('junction',31,9,15,11);
+cut(31,9,3,2);cut(43,9,3,2);cut(32,17,3,1);cut(41,17,3,1);
+cut(39,10,1,5);cut(39,16,1,2);cut(34,14,2,1);
+box(33,12,'green');target(43,12,'green','north');
+bean(36,12,'orange');bean(42,17,'white');
+path([45,13],[51,13]);length(48,13,2);
+path([37,9],[37,5],[48,5],[48,9],[51,9]);
+// This arch uses the SAME numbering mechanic already present in the halls.
+// One route deliberately demands a different body length than the lower route.
+gate(40,5,'north');length(43,5,1);bean(44,5,'white');bean(45,5,'green');length(48,8,3);
+// North-east: exchange paint, then send the dyed block around an obstacle.
+// These are full-scale neighboring floor spaces, not portal entry chambers.
+area('exchange',51,7,18,15);
+cut(51,7,4,1);cut(65,7,4,2);cut(51,20,3,2);cut(65,20,4,2);
+cut(60,8,1,6);cut(60,16,1,4);cut(55,17,3,1);cut(64,12,3,1);
+fragile(52,13,2);box(54,11,'red');bottle(57,11,'blue');portal(58,11,'blue','p2');
+portal(64,15,'blue','p2');target(58,11,'blue','transfer');target(64,15,'blue','transfer');
+// Reusing a portal endpoint as a socket frees the second endpoint. The green
+// target lies on the opposite side, forcing an approach via the long circuit.
+target(64,18,'green','east');box(62,10,'orange');bottle(63,10,'green');
+target(65,10,'green','exchange');
+path([58,21],[58,25]);length(58,23,3);
+path([68,15],[73,15],[73,24],[67,24],[67,27]);gate(73,19,'exchange');
+wire('exchange',[65,10],[67,10],[67,15],[73,15],[73,19]);
+// Growth court. Both beans, cutting the body, and the door marked 1 are
+// encountered in architecture; no control hint or ability unlock is needed.
+area('growth',50,26,19,13);
+cut(50,26,3,2);cut(65,26,4,1);cut(50,37,3,2);cut(65,37,4,2);
+cut(54,27,1,3);cut(54,33,1,4);cut(61,27,1,3);cut(61,33,1,4);
+cut(56,34,3,1);cut(63,29,3,1);
+path([67,24],[67,27]);bean(52,32,'white');bean(56,31,'red');bean(57,31,'green');bean(64,32,'blue');fragile(62,33,2);fragile(63,33,3);
+target(59,29,'red','braid');target(60,29,'green','braid');
+box(65,35,'orange');target(64,35,'orange','eastReturn');
+path([68,31],[72,31],[72,36],[70,36],[70,42],[65,42],[65,45]);length(72,34,1);gate(65,42,'eastReturn');
+path([58,38],[58,44]);gate(58,41,'braid');
+wire('braid',[59,29],[59,31],[59,38],[58,38],[58,41]);
+wire('braid',[60,29],[60,31],[59,31]);
+wire('eastReturn',[64,35],[64,38],[65,38],[65,42]);
+// Lower west: the bridge is one tile wide. Its numbered cracks consume body
+// segments, leaving real colored blocks in the world. The alternate path is
+// longer and requires precision in the pigment circuit.
+area('basin',5,44,19,14);
+cut(5,44,3,2);cut(21,44,3,2);cut(5,56,4,2);cut(21,56,3,2);
+cut(12,45,1,5);cut(12,52,1,5);cut(17,46,1,4);cut(17,53,1,4);
+fragile(12,50,3);fragile(12,51,2);fragile(17,50,2);fragile(17,51,3);fragile(17,52,2);
+bean(9,48,'white');bean(9,49,'blue');bean(15,54,'green');
+box(8,52,'orange');target(20,52,'orange','basin');bomb(19,50);
+path([23,51],[28,51]);gate(26,51,'basin');
+wire('basin',[20,52],[22,52],[22,51],[26,51]);
+// Secondary outer approach to the basin, from the very same western loop.
+path([7,31],[3,31],[3,47],[5,47]);length(3,38,1);
+path([24,47],[26,47],[26,42],[31,42],[31,45]);gate(26,43,'amber');
+// Southwest sorting gallery. Boxes are not frozen or reset when leaving;
+// this gate can be held open by a local box, then by a detached body instead.
+area('sorting',28,46,15,14);
+cut(28,46,2,2);cut(40,46,3,2);cut(28,58,3,2);cut(40,58,3,2);
+cut(34,47,1,4);cut(34,53,1,6);cut(39,49,1,4);
+box(30,50,'red');box(31,54,'green');bottle(33,54,'purple');
+target(37,51,'red','sorting');target(38,55,'purple','sorting');
+target(40,54,'orange','amberReserve');
+path([37,45],[37,46]); gate(37,45,'confluence');
+// South-east: a connected route transports a box through another world-grid
+// portal. Two distinct sockets can be satisfied using one box (alias rule).
+area('reservoir',52,44,18,15);
+cut(52,44,3,2);cut(67,44,3,2);cut(52,57,3,2);cut(67,57,3,2);
+cut(59,45,1,5);cut(59,52,1,6);cut(65,48,1,5);
+box(55,49,'blue');portal(57,49,'orange','p3');portal(63,54,'orange','p3');
+target(57,49,'blue','reservoir');target(63,54,'blue','reservoir');
+box(55,54,'red');bottle(57,54,'green');target(62,51,'green','east');
+fragile(59,50,3);fragile(59,51,2);bomb(66,55);
+target(67,54,'orange','eastReserve');bean(66,49,'white');path([68,48],[71,48],[71,44],[69,44],[69,42],[70,42]);gate(71,46,'eastReserve');
+path([52,51],[48,51],[48,55],[43,55]);gate(48,53,'reservoir');
+wire('reservoir',[63,54],[63,55],[60,55],[60,51],[52,51],[48,51],[48,53]);
+// Confluence: a single southward exploration objective visible through the
+// central approach. Every gate reads physical world coordinates, not flags.
+// The four circuit branches can be approached in many orders. This chamber
+// combines three differently placed sources: body, painted box and portal.
+area('heart',29,64,34,11);
+cut(29,64,4,2);cut(59,64,4,2);cut(29,72,4,3);cut(59,72,4,3);
+cut(36,65,1,4);cut(36,71,1,3);cut(47,64,1,11);gate(47,70,'transfer');
+cut(53,66,1,3);cut(53,71,1,3);
+path([37,59],[37,62],[38,62],[38,64]);gate(37,61,'sorting');
+path([61,58],[61,62],[55,62],[55,64]);gate(61,61,'east');
+path([42,59],[42,61],[46,61],[46,64]);gate(42,61,'amberReserve');gate(46,63,'transfer');
+box(33,68,'red');bottle(34,68,'blue');target(40,68,'blue','heart');
+box(42,72,'purple');portal(44,72,'purple','p4');portal(50,68,'purple','p4');
+target(44,72,'purple','heart');target(50,68,'purple','heart');
+box(49,72,'green');target(56,69,'green','heart');
+// The last tail laboratory is joined by a one-cell throat. The wall
+// prevents walking around the physical shutter from the main heart hall.
+cut(62,64,1,6);
+bean(58,68,'red');bean(59,68,'blue');
+path([57,70],[63,70],[63,66],[65,66]);gate(63,70,'heart');length(63,69,3);
+wire('transfer',[47,67],[47,70]);wire('heart',[40,68],[40,70],[47,70],[57,70],[63,70]);wire('heart',[50,68],[50,70],[57,70]);wire('heart',[56,69],[56,70]);
+// Final knowledge lock: grow to three, then use a fragile tile to amputate
+// the body. The surviving rearmost blue piece becomes the last relay box.
+area('tailwork',65,63,7,7);cut(65,63,1,1);cut(71,63,1,1);
+fragile(67,65,2);fragile(68,67,3);target(70,65,'blue','last');
+path([71,66],[75,66]);length(73,66,1);gate(74,66,'last');
+wire('last',[70,65],[70,66],[74,66]);
+area('exit',75,63,5,7);cut(75,63,1,2);cut(79,63,1,1);cut(79,69,1,1);
+target(78,66,'white','exit');
+// The entrance to the centre requires the two actual, simultaneous plates
+// in the west/east loops, not collected completion tokens. The circuit can
+// disappear again if an occupying box is removed.
+circuits.confluence=[...circuits.split,...circuits.transfer];
+wire('confluence',[37,41],[37,45]);
+wire('north',[43,12],[43,13],[45,13]);
+wire('east',[64,18],[64,20],[66,20],[66,24],[67,24]);
+wire('east',[62,51],[62,56],[61,56],[61,61]);
+// Build perimeter bricks from the carved plane; no artificial rectangular
+// border or room transition exists. Explicitly carved holes remain walls.
+for(const p of floor){const [x,y]=p.split(',').map(Number);for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){const q=key(x+dx,y+dy);if(!floor.has(q))stone.add(q)}}
+for(const p of floor)stone.delete(p);
+const points=Object.keys(terrain);
+for(const p of points){const t=terrain[p];if(t.t==='door'&&t.circuit){if(!circuits[t.circuit])throw Error('Missing circuit '+t.circuit);t.color=terrain[circuits[t.circuit][0]].color}}
+const data={floor:[...floor],walls:[...stone],terrain,objects,circuits,wires,regions,start:{x:31,y:28,facing:'right'},exit:key(78,66),version:4};
+if(typeof module!=='undefined'&&module.exports)module.exports=data;else root.SNAKE_WORLD=data;
+})(typeof globalThis!=='undefined'?globalThis:this);
 
-const shadow=[{roomId:'mirror',x:3,y:6,facing:'right',bodyColors:[]}];
-const overworld={id:'overworld',_world:true,rooms,layout:layout.map(([id,x,y])=>({roomId:id,x:x*W*CELL,y:y*H*CELL})),start:{roomId:'atrium',x:5,y:4,facing:'right',bodyColors:[]},passageWidth:1,shadows:shadow};
-window.WORLD_DATA={overworld,meta,edges,folds,archByFold,coreRequirements,required,shortcuts,farByFold,themeColor,palette,finalFolds:['confluence','cross','stitch'],finalRoom:'crown',finalCell:{x:5,y:3}};
-})();
