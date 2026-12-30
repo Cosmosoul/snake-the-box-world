@@ -183,14 +183,14 @@ function drawBox(c,x,y,s,color,opts){
   if(opts.eyes){
     const dir = DIRS[opts.facing || 'right'] || DIRS.right;
     const cx2 = bx+bw*0.5, cy2 = by+bh*0.5;
-    const eOff = bw*0.24, eR = bw*0.17;
+    const eOff = bw*(opts.counter ? .305 : .24), eR = bw*(opts.counter ? .132 : .17), glance=bw*(opts.counter ? .312 : .14);
     let e1x,e1y,e2x,e2y;
     if(dir.x !== 0){
-      e1x = cx2+dir.x*bw*0.14; e1y = cy2-eOff;
-      e2x = cx2+dir.x*bw*0.14; e2y = cy2+eOff;
+      e1x = cx2+dir.x*glance; e1y = cy2-eOff;
+      e2x = cx2+dir.x*glance; e2y = cy2+eOff;
     } else {
-      e1x = cx2-eOff; e1y = cy2+dir.y*bw*0.14;
-      e2x = cx2+eOff; e2y = cy2+dir.y*bw*0.14;
+      e1x = cx2-eOff; e1y = cy2+dir.y*glance;
+      e2x = cx2+eOff; e2y = cy2+dir.y*glance;
     }
     c.fillStyle = '#fff';
     c.beginPath(); c.arc(e1x,e1y,eR,0,Math.PI*2); c.fill();
@@ -445,7 +445,7 @@ function drawDoor(c,x,y,s,num,open){
   c.fillStyle = 'rgba(0,0,0,0.7)';
   c.beginPath(); c.arc(dC,cy,s*0.2,0,Math.PI*2); c.fill();
   c.strokeStyle = '#8a6a30'; c.lineWidth = 1; c.stroke();
-  c.font = 'bold '+Math.floor(s*0.34)+'px monospace';
+  c.font = 'bold '+Math.floor(s*0.34)+'px "Fusion Pixel 12px Monospaced SC", monospace';
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.strokeStyle = '#000'; c.lineWidth = 3;
   c.strokeText(String(num),dC,cy+1);
@@ -569,6 +569,7 @@ function getCrumbleTex(s, seed){
   g.fillStyle = hd ? 'rgba(200,190,215,0.18)' : 'rgba(255,255,255,0.38)'; g.fillRect(0,0,s,Math.max(1,s*0.026));
   g.fillStyle='rgba(0,0,0,0.40)'; g.fillRect(0,s-Math.max(2,s*0.045),s,Math.max(2,s*0.045));
 
+  cv.pieces=idmap;
   _TX[k]=cv; return cv;
 }
 function drawCrumbleBricks(c,x,y,s){
@@ -580,7 +581,7 @@ function drawCrumbleNumber(c,x,y,s,n){
   const cx = x+s/2, cy = y+s/2;
   c.fillStyle = 'rgba(0,0,0,0.78)';
   c.beginPath(); c.arc(cx,cy,s*0.19,0,Math.PI*2); c.fill();
-  c.font = 'bold '+Math.floor(s*0.3)+'px monospace';
+  c.font = 'bold '+Math.floor(s*0.3)+'px "Fusion Pixel 12px Monospaced SC", monospace';
   c.textAlign = 'center'; c.textBaseline = 'middle';
   c.strokeStyle = '#000'; c.lineWidth = 3;
   c.strokeText(String(n),cx,cy+1);

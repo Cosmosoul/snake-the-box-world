@@ -69,3 +69,176 @@ kbd{font:10px Arial;background:#d4d4d4;border:1px solid #777;padding:1px 4px;ver
 
 @media(max-width:1079px){.mapButton canvas{display:none}.mapButton{height:42px;justify-content:center}}
 @media(max-width:470px){.desktop-controls{gap:4px;padding:5px;font-size:9px;letter-spacing:0}.desktop-controls i{display:none}}
+#tube{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#logo{position:absolute;top:5%;left:0;right:0;text-align:center;font-size:clamp(22px,4vh,44px);font-weight:900;letter-spacing:.16em;color:#f2ede4;pointer-events:none;text-shadow:0 4px 0 #160e25}
+body.lobby .hudLeft,body.lobby .hudRight,body:not(.lobby) #logo,body.pocket .mapButton{display:none}
+#idle{position:absolute;bottom:26px;right:28px;font-size:16px;letter-spacing:1px;color:#eceaea}
+#idle kbd{display:inline-block;padding:3px 9px;font:700 16px monospace;background:#dadada;color:#141420;box-shadow:2px 3px 0 #777;border:1px solid white}
+#toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#171426ec;color:#ffedbb;padding:8px 18px;border:1px solid #998659;pointer-events:none;z-index:25;font-size:15px}
+#coin{width:26px;height:29px}#length{font-size:22px}
+#message{font-size:15px;line-height:1.8;white-space:pre-line}
+button:disabled{filter:grayscale(1);opacity:.5;cursor:default}
+#curtain{position:fixed;inset:0;background:black;pointer-events:none;z-index:90;clip-path:inset(50% 0)}
+#curtain.cover{animation:shutter .48s both}
+@keyframes shutter{0%,100%{clip-path:inset(50% 0)}40%,60%{clip-path:inset(0)}}
+#credits{position:fixed;inset:0;z-index:60;color:#fff;background:#060415f5;overflow:hidden;text-align:center}
+#roll{white-space:pre-line;font-size:clamp(16px,3vh,32px);line-height:2.1;animation:roll 32s linear both}
+@keyframes roll{from{transform:translateY(100vh)}to{transform:translateY(-100%)}}
+#skip{position:absolute;bottom:24px;right:24px}
+#largeMap{cursor:grab;touch-action:none}
+#largeMap:active{cursor:grabbing}
+.mapWindow header>div,.modal-actions{display:flex;gap:6px;flex-wrap:wrap}
+.mapWindow header button{padding:4px 10px}
+.modal-actions button{font-size:14px}
+@media(max-width:700px){.hud-panel{padding:3px 6px;gap:4px;min-width:0}.hud-panel b,#length{font-size:16px}#coin{display:none}.hud-panel span{font-size:12px}#toast{top:56px}.mapWindow h2{font-size:16px}.mapWindow header{gap:4px}.mapWindow header button{font-size:12px;padding:3px 7px}#idle{bottom:128px;font-size:13px}}
+@media(max-width:365px){.hud-panel span{display:none}#coin{display:block;width:17px;height:20px}}
+@media(max-height:510px){#logo{font-size:19px;top:8px}.hudLeft,.hudRight{top:6px}#idle{bottom:7px}}
+
+body.warped .crt{background:repeating-linear-gradient(0deg,rgba(7,4,18,.06) 0px,rgba(7,4,18,.06) 1px,transparent 1px,transparent 3px);box-shadow:inset 0 0 68px #02000a63}
+body.warped #logo{text-shadow:-1px 0 #e45a3e,1px 0 #50beea,0 3px 0 #160e25,0 0 15px #ffe0b042}
+body:has(.overlay:not([hidden])) #toast{visibility:hidden}
+.modal-box{max-height:calc(100dvh - 28px);overflow-y:auto;touch-action:pan-y}
+@media(max-height:480px){.modal-box{gap:10px;padding:12px}.slider-row{font-size:13px}.modal-actions button{padding:4px 8px}}
+
+/* Align the instruments with the safe area of the curved tube. */
+body.warped .hudLeft{left:7vw}
+body.warped .hudRight{right:7vw}
+body.warped .hudLeft,body.warped .hudRight{top:5.8vh}
+body.warped #idle{right:8vw;bottom:6vh}
+body.warped #touchControls{left:8vw;right:8vw;bottom:max(5.4vh,env(safe-area-inset-bottom))}
+body.warped #toast{top:5.8vh}
+@media(max-width:900px){
+ body.warped #toast{top:calc(5.8vh + 52px);padding:4px 12px;font-size:13px}
+ body.warped .hudLeft,body.warped .hudRight{top:5vh}
+}
+@media(pointer:coarse){
+ body.warped #idle{bottom:calc(5.4vh + 105px)}
+}
+@media(max-height:510px){
+ body.warped #toast{top:10px}
+ body.warped .hudLeft,body.warped .hudRight{top:4vh}
+ body.warped #touchControls{bottom:7vh}
+}
+
+:root{--pixel:"Fusion Pixel 12px Monospaced SC","Microsoft YaHei",monospace}
+body,button,kbd,#idle kbd,input,output{font-family:var(--pixel);font-synthesis:none}
+#logo{font-size:clamp(24px,min(6.6vh,7.8vw),60px);letter-spacing:.055em;white-space:nowrap}
+.hud-panel,.modal-box,.slider-row,button,.mapButton span,.modal-actions button,#toast{font-size:18px}
+.hud-panel b,#length{font-size:30px;color:#141b41}
+#pauseButton{font-size:24px}
+kbd{font-size:15px}
+.mapWindow footer{font-size:16px}
+#message{white-space:pre-line;line-height:1.6}
+#idle{display:flex;gap:12px;align-items:center;font-size:24px;color:#f8e7c0;pointer-events:none;text-shadow:2px 2px #190e27}
+#idle kbd{box-sizing:border-box;display:grid;place-items:center;width:44px;height:40px;font-size:30px;line-height:1;color:#1a1326;background:#e5dfce;border:2px solid #fffae7;box-shadow:inset -3px -3px #b5a98d,0 5px #716551,0 7px #181127;animation:keyNudge 2.65s ease-in-out infinite;transform-origin:50% 85%}
+@keyframes keyNudge{0%,52%,100%{transform:none}63%{transform:translateY(-3px) rotate(-7deg)}75%{transform:translateY(-2px) rotate(6deg)}86%{transform:rotate(-3deg)}}
+@media(prefers-reduced-motion:reduce){#idle kbd{animation:none}}
+@media(max-width:900px){.hud-panel{font-size:16px;gap:6px;min-width:0;padding:5px 8px}.hud-panel b,#length{font-size:24px}.mapWindow footer{font-size:14px}#idle{font-size:21px}#idle kbd{width:38px;height:34px;font-size:24px}}
+@media(max-width:700px){.hud-panel,.mapButton span,.modal-actions button,.mapWindow header button,.slider-row{font-size:15px}.hud-panel b,#length{font-size:18px}.hud-panel{padding:3px 4px;gap:3px}.mapWindow h2{font-size:18px}.mapWindow footer{gap:5px}.modal-box{font-size:16px}#toast{white-space:nowrap}}
+@media(max-width:450px){body.warped .hudLeft{left:6vw}body.warped .hudRight{right:6vw}#logo{top:10%}.hud-panel span{font-size:13px}.notification{bottom:24%;font-size:14px;gap:5px;padding:7px}.notification button{font-size:14px;padding:4px}}
+@media(max-height:520px){#logo{top:5px;font-size:22px}#idle{font-size:18px}#idle kbd{width:32px;height:30px;font-size:22px}}
+
+/* Recessed tracks match the grey bevels of the original game. */
+.modal-box label:has(#curve){display:flex;gap:10px;align-items:center;cursor:pointer}
+#curve,.slider-row input{appearance:none;cursor:pointer;border-radius:0;background:#7d7c83;border:2px solid;border-color:#484650 #f1f0e8 #f1f0e8 #484650}
+#curve{display:grid;place-items:center;width:20px;height:20px;background:#e4e3dc}
+#curve:checked:after{content:"";width:10px;height:10px;background:#16244b;box-shadow:inset 2px 2px #304077}
+.slider-row input{height:10px;background:linear-gradient(90deg,#1b2855 var(--v),#807f88 var(--v))}
+.slider-row input::-webkit-slider-thumb{appearance:none;width:16px;height:23px;border-radius:0;border:2px solid;border-color:#f6f4ec #4c4b56 #4c4b56 #f6f4ec;background:linear-gradient(90deg,#c6c6c4 42%,#676677 42% 55%,#e5e4d9 55% 64%,#b9b8b7 64%);box-shadow:2px 2px #2e2d39}
+.slider-row input::-moz-range-thumb{width:14px;height:21px;border-radius:0;border:2px solid;border-color:#f6f4ec #4c4b56 #4c4b56 #f6f4ec;background:#c0bfb9}
+.slider-row input:disabled{filter:grayscale(1);opacity:.56;cursor:default}
+#pauseOverlay .modal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#pauseOverlay .modal-actions button{padding:6px 4px}
+#pauseOverlay .modal-actions button:last-child:nth-child(odd),body.lobby #resumeButton{grid-column:1/-1}
+body:not(.pocket) #leave[hidden]+#titleButton{grid-column:1/-1}
+#pauseButton{position:relative;color:transparent;font-size:0;display:flex;align-items:center;justify-content:center}
+#pauseButton:before{content:"";width:6px;height:19px;background:#201e25;box-shadow:10px 0 #201e25;transform:translateX(-5px)}
+#idle kbd{text-shadow:none}
+@media(min-width:901px) and (max-width:1100px){.hud-panel{font-size:16px;min-width:0;padding:4px 8px;gap:6px}.hud-panel b,#length{font-size:24px}#toast{font-size:16px;padding:7px 10px}}
+@media(max-width:700px){#pauseButton:before{height:15px;width:5px;box-shadow:8px 0 #201e25;transform:translateX(-4px)}}
+
+/* Keep controls in the visible area of the source frame at high curvature. */
+#tube{z-index:1200}
+body.warped .hudLeft{left:3.5vw}
+body.warped .hudRight{right:3.5vw}
+body.warped .hudLeft,body.warped .hudRight{top:3.5vh}
+.mapButton canvas{display:block;width:clamp(133px,13.5vw,200px);height:auto;aspect-ratio:27/17}
+.mapButton{height:auto;padding:6px;gap:4px}
+.mapButton span{font-size:16px}
+#finishKey{color:#70511a}
+body.warped #toast{top:4vh}
+@media(max-width:1090px),(max-aspect-ratio:13/10){
+ .mapButton canvas{width:112px;height:60px}
+ .mapButton span{font-size:13px;line-height:13px}
+ .mapButton kbd{display:none}
+ .hudLeft,.hudRight{gap:6px}
+ .hud-panel{padding:4px 6px;gap:4px;min-width:0;font-size:15px}
+ .hud-panel b,#length{font-size:21px}
+}
+@media(max-width:800px),(max-aspect-ratio:1/1){
+ .mapButton canvas{width:92px;height:51px}
+ .mapButton span{display:none}
+ .mapButton{padding:3px;min-height:0}
+ body.warped #toast{top:calc(4vh + 53px);font-size:14px;padding:5px 9px}
+ .hud-panel{height:37px;font-size:14px}
+ .hud-panel b,#length{font-size:18px}
+}
+@media(max-width:480px){
+ .hud-panel span{display:none}#coin{display:block;width:18px;height:21px}
+ .hud-panel:first-child span{display:inline}
+ .hud-panel{gap:2px;padding:3px}
+ .mapButton canvas{width:78px;height:46px}
+ .mapWindow header button{padding:3px 6px}
+ .mapWindow footer{font-size:13px;line-height:16px}
+}
+@media(max-width:370px){
+ .hud-panel:first-child span{display:none}
+ .hud-panel b,#length{font-size:16px}
+ .mapButton canvas{width:65px;height:39px}
+ .mapWindow{padding:9px}
+}
+@media(max-height:510px){
+ .mapButton canvas{width:73px;height:41px}
+ .mapButton span{display:none}
+ .mapButton{height:auto;padding:3px}
+ .hud-panel,.square{height:33px;font-size:14px}
+ .hud-panel b,#length{font-size:18px}
+ .hud-panel{min-width:0;padding:3px 6px}
+ #coin{width:19px;height:22px}
+ body.warped #toast{top:3vh;padding:4px;font-size:13px}
+ #logo{top:4vh}
+ .mapWindow{padding:10px;gap:6px}
+}
+@media(pointer:coarse) and (max-height:510px){
+ body.warped #touchControls{left:4vw;right:3vw;bottom:5vh}
+ .dpad{grid-template-columns:repeat(3,39px);grid-template-rows:repeat(2,39px);gap:3px}
+ .dpad button,#backstep{width:39px;height:39px;min-height:0}
+}
+.languages{display:grid;grid-template-columns:46px 1fr 46px;gap:6px}
+.languages button{padding:3px 6px;min-height:32px}
+.slider-row{grid-template-columns:min(34%,125px) minmax(30px,1fr) 48px}
+#pauseOverlay .modal-box{gap:14px}
+.modal-box,.mapWindow,.notification{overflow-wrap:anywhere}
+#pauseOverlay button,.mapWindow header button{font-size:16px}
+.notification{white-space:normal;text-align:center}
+.notification button{min-width:30%}
+.mapWindow header{flex-wrap:wrap;gap:6px}
+.mapWindow h2{font-size:19px}
+body.warped button:active{transform:none}
+#roll{max-width:94vw}
+#toast{max-width:85vw;text-align:center;white-space:normal}
+@media(max-width:950px){.hud-panel:nth-child(2) span{display:none}}
+@media(max-width:520px),(max-height:510px){
+ .hud-panel span,.hud-panel:first-child span{display:none}
+ .mapWindow h2{font-size:16px;letter-spacing:0}
+ #pauseOverlay button,.mapWindow header button{font-size:14px}
+ #pauseOverlay .modal-box{gap:9px}
+ .mapWindow footer{font-size:12px}
+ .notification{width:max-content}
+}
+@media(max-height:460px){
+ .modal-box h2{font-size:17px}
+ .mapWindow header{flex-wrap:nowrap}
+ .mapWindow header>div{flex-wrap:nowrap}
+ .mapWindow footer #legend{display:none}
+}

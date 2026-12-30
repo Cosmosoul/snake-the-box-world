@@ -1,47 +1,38 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Snack the Box — Worldfold</title>
-<link rel="stylesheet" href="world.css?v=rooms5">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Snake the Box · 蛇箱</title>
+<link rel="stylesheet" href="fonts/pixel.css">
+<link rel="stylesheet" href="world.css">
 </head>
 <body>
-<canvas id="gameCanvas" aria-label="蛇箱连续世界"></canvas>
-<div id="hud" hidden>
-  <div class="hudLeft"><div class="hud-panel"><span>步数</span><b id="steps">0</b></div><div class="hud-panel"><span>长度</span><b id="length">1</b></div></div>
-  <div class="hudRight"><button class="mapButton" id="mapButton" aria-label="地图"><canvas id="miniMap" width="112" height="70"></canvas><span>地图 <kbd>M</kbd></span></button><button class="square" id="pauseButton" aria-label="暂停">Ⅱ</button></div>
-  <div class="desktop-controls"><span>方向键 / WASD</span><i></i><span>Z 撤销</span><i></i><span>R 回到入室时</span><i></i><span>M 地图</span><i></i><span>Esc 暂停</span></div>
-  <div id="touchControls"><div class="touch-actions"><button data-action="undo" aria-label="撤销">↶</button><button data-action="rewind" aria-label="回到入室时">R</button></div><div class="dpad"><button data-dir="up" aria-label="上">▲</button><button data-dir="left" aria-label="左">◀</button><button data-dir="down" aria-label="下">▼</button><button data-dir="right" aria-label="右">▶</button></div></div>
-  <div id="deadCard" class="notification" hidden><span>再来一次</span><button data-action="undo">撤销 Z</button></div>
-  <div id="completion" class="notification" hidden><span>你找到了出口。</span><button id="finishClose">继续探索</button></div>
+<canvas id="gameCanvas" aria-label="蛇箱"></canvas>
+<canvas id="tube" hidden></canvas>
+<div id="hud">
+ <div class="hudLeft"><div class="hud-panel"><span>步数</span><b id="steps">0</b></div><div class="hud-panel"><canvas id="coin" width="40" height="44"></canvas><span>收藏品：</span><b id="length"></b></div></div>
+ <div class="hudRight"><button class="mapButton" id="mapButton"><canvas id="miniMap" width="324" height="204"></canvas><span>地图 <kbd>M</kbd></span></button><button class="square" id="pauseButton" aria-label="暂停">Ⅱ</button></div>
+ <div id="touchControls"><button id="backstep" aria-label="撤回一步">↶</button><div class="dpad"><button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div></div>
+ <div id="idle" hidden><kbd>R</kbd> 撤回</div>
+ <div id="deadCard" class="notification" hidden>再试一次 <button id="rescue">撤回 R</button></div>
+ <div id="completion" class="notification" hidden>远处亮起了七彩的光。<button id="finishClose">返回探索</button></div>
 </div>
-<div id="titleScreen">
-  <canvas id="titlePlayer" width="80" height="80"></canvas>
-  <h1>Snack the Box</h1>
-  <button id="startButton">点击任意键进入游戏</button>
+<div id="logo">Snake the Box</div>
+<div class="overlay" id="mapOverlay" hidden>
+ <section class="mapWindow"><header><h2>世界地图</h2><div><button id="minus">−</button><button id="plus">＋</button><button id="locate">定位</button><button id="mapClose">×</button></div></header>
+ <canvas id="largeMap"></canvas><footer><span>◎ 当前位置</span><span>◇ 存档点</span><span id="finishKey" hidden>◇ 终点</span><span id="legend">拖动平移 · 滚轮缩放</span></footer></section>
 </div>
-<div id="mapOverlay" class="overlay" hidden>
-  <section class="mapWindow">
-    <header><h2>世界地图</h2><button id="mapClose" class="square" aria-label="关闭地图">×</button></header>
-    <canvas id="largeMap" width="800" height="600" aria-label="已探索的连续地图"></canvas>
-    <footer><span><i class="legend current"></i>当前位置</span><span><i class="legend floor"></i>已探索</span><span><i class="legend door"></i>机关</span></footer>
-  </section>
-</div>
-<div id="pauseOverlay" class="overlay" hidden>
-  <section class="modal-box">
-    <h2>暂停</h2>
-    <label class="slider-row">音乐<input type="range" id="music" min="0" max="100" step="1"><output id="musicValue"></output></label>
-    <label class="slider-row">音效<input type="range" id="sound" min="0" max="100" step="1"><output id="soundValue"></output></label>
-    <div class="modal-actions"><button id="resumeButton">继续游戏</button><button id="titleButton">返回标题</button><button id="resetButton" class="danger">重置世界</button></div>
-    <p class="reset-confirm" id="confirmText" hidden>这会清除整个世界的变化与探索记录。<button id="confirmReset" class="danger">确认重置</button><button id="cancelReset">取消</button></p>
-  </section>
-</div>
-<div class="crt" aria-hidden="true"></div>
-<script src="art.js"></script>
-<script src="audio.js"></script>
-<script src="world-data.js?v=rooms5"></script>
-<script src="engine.js?v=rooms5"></script>
-<script src="world.js?v=rooms5"></script>
-</body>
-</html>
+<div id="pauseOverlay" class="overlay" hidden><section class="modal-box">
+<h2 id="pauseTitle">暂停</h2>
+<div class="languages"><button id="prevLang" aria-label="◀">◀</button><button id="language">简体中文</button><button id="nextLang" aria-label="▶">▶</button></div>
+<label class="slider-row">音乐<input type="range" id="music" min="0" max="100"><output id="musicValue"></output></label>
+<label class="slider-row">音效<input type="range" id="sound" min="0" max="100"><output id="soundValue"></output></label>
+<label><input type="checkbox" id="curve"> CRT 曲面</label>
+<label class="slider-row">曲率<input id="bend" type="range" min="0" max="165"><output id="bendValue"></output></label>
+<div class="modal-actions"><button id="resumeButton">继续</button><button id="restore">回到存档点</button><button id="leave">离开秘室</button><button id="titleButton">返回起点菜单</button></div></section></div>
+<div id="dialog" class="overlay" hidden><section class="modal-box"><h2 id="dialogTitle"></h2><p id="message"></p><div class="modal-actions"><button id="ok">确定</button><button id="cancel">取消</button></div></section></div>
+<div class="crt"></div><div id="toast" role="status" hidden></div><div id="curtain"></div>
+<div id="credits" hidden><div id="roll"></div><button id="skip">返回</button></div>
+<script src="art.js"></script><script src="audio.js"></script><script src="world-data.js"></script><script src="engine.js"></script><script src="details.js"></script><script src="credits.js"></script><script src="display.js"></script><script src="languages.js"></script><script src="world.js"></script>
+</body></html>
