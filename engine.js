@@ -58,7 +58,7 @@ class Engine{
   if(e?.type==='head'||e?.type==='body'&&e.i===0){s.facing=dir;return false}
   if(push){
    const dest=s.objects[ahead],a=this.at(ahead);
-   if(!this.pass(ahead)||a&&!(a.type==='bottle'&&e.type!=='bottle')||dest?.o==='bean'||e.type==='bottle'&&dest&&dest.o!=='bomb'){s.facing=dir;return false;}
+   if(this.data.terrain[ahead]?.t==='door'||!this.pass(ahead)||a&&!(a.type==='bottle'&&e.type!=='bottle')||dest?.o==='bean'||e.type==='bottle'&&dest&&dest.o!=='bomb'){s.facing=dir;return false;}
   }
   const before=this.snapshot(),was={...this.active};this.events=[];s.facing=dir;
   if(push){
@@ -83,3 +83,4 @@ class Engine{
 const api={Engine,K,point,clone,dxy};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SnakeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+

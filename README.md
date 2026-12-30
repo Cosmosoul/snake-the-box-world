@@ -1,38 +1,20 @@
-# Snack the Box — Continuous World
+# Snack the Box — Rooms
 
-**Play:** https://cosmosoul.github.io/snake-the-box-world/
+[Play on GitHub Pages](https://cosmosoul.github.io/snake-the-box-world/)
 
-This is a structural rebuild of the world edition. It uses the original Snack the Box Canvas artwork, CRT presentation, grid movement and Web Audio foundations.
+Each of the 21 rooms fits inside seven by seven tiles including masonry. The camera holds on the current room until the head crosses an edge arrow. Neighbours share physical coordinates. Pushing a box over a threshold moves the same object into the next room, and the tail may span a seam. The two flanks can be explored in either order. The map shows visited rooms only.
 
-There is a single persistent tile space: 2,339 connected floor cells, 29 physical chokepoint gates and branching routes with return paths. There are no numbered levels, room entrances, pocket instances or level completion flags. Boxes and snake segments remain where they were moved. Circuit gates read the live state of matching physical targets; exact-length gates, fragile floors, growth, body cutting, paint, bombs and portal pairs interact across the world. The discovered-world map never teleports the player.
+Move with arrow keys or WASD. Z or Space undoes a move, including a room crossing. R rewinds to the last entry into the current room. M opens the map. Escape opens settings and reset. A new save slot preserves the old edition separately.
 
-## Controls
+## Design notes (spoilers)
 
-- WASD or arrow keys — move
-- Z, R or Space — undo
-- M — discovered-world map
-- Esc — pause, volume settings and confirmed world reset
+The first box stops against stone. The second needs a change of pushing side. The central shutter shows two inputs before the player chooses a wing. The west wing introduces pigment, then a pair traversed on foot, then a box crossing a pair. In the east the first bite demonstrates length. The next door requires turning to put a body segment on a socket. A brittle floor then demonstrates losing a segment before the puzzle asks the player to make a movable box that way. The northern arm combines these ideas with transport across a room boundary.
 
-Touch controls are available on small screens. Progress and undo history are automatically saved in localStorage, independently from the previous level-based edition.
+## Tests
 
-## Implementation
+Serve this directory as a static site or open index.html. Run with Node:
 
-No build step or dependencies; serve the repository root using any static HTTP server.
+    node tests/test_topology.cjs
+    node tests/test_continuous.cjs
 
-- `art.js`: adapted original Canvas drawing routines
-- `audio.js`: original procedural Web Audio foundation
-- `world-data.js`: global authored geometry, targets, objects and circuits
-- `engine.js`: deterministic movement, physical rules and inverse-delta undo
-- `world.js`: camera, renderer, inputs, explored map and persistence
-- `world.css`: responsive original-style interface
-
-## Verification
-
-```sh
-node tests/test_continuous.cjs
-node tests/test_topology.cjs
-```
-
-The second test verifies every floor tile belongs to a single connected component, validates the physical gate chokepoints, exercises the growth/fragile-floor branch and checks persistent undo. The first test walks a complete solution through the continuous world (569 moves). Its generated route is a spoiler and lives only in the test directory.
-
-Desktop and mobile interface states were screenshot-tested in Chromium. A full browser traversal and save/reload/undo regression passed. Human first-play length, difficulty pacing and commercial readiness have not yet been validated.
+The two recorded solutions cover all 22 connections, both wing orders, save restoration, and complete undo. These are regression checks, not estimates of human play time or proof against every softlock.

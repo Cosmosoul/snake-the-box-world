@@ -66,3 +66,6 @@ kbd{font:10px Arial;background:#d4d4d4;border:1px solid #777;padding:1px 4px;ver
  .notification{bottom:130px}
 }
 @media (max-height:520px){.mapWindow{height:95vh}.modal-box{max-height:94vh;overflow:auto;gap:10px}.mapButton canvas{display:none}.mapButton{height:40px}}
+
+@media(max-width:1079px){.mapButton canvas{display:none}.mapButton{height:42px;justify-content:center}}
+@media(max-width:470px){.desktop-controls{gap:4px;padding:5px;font-size:9px;letter-spacing:0}.desktop-controls i{display:none}}
