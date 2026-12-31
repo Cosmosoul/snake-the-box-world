@@ -7,7 +7,7 @@
 const K=(x,y)=>x+','+y, point=k=>{const [x,y]=k.split(',').map(Number);return {x,y}}, clone=x=>JSON.parse(JSON.stringify(x));
 const dxy={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 class Engine{
- constructor(data,state=null){this.data=data;this.floor=new Set(data.floor);this.walls=new Set(data.walls);this.portals={};for(const [k,o] of Object.entries(data.objects))if(o.o==='portal')(this.portals[o.code]??=[]).push(k);this.history=[];this.reset(state);}
+ constructor(data,state=null){this.data=data;this.feeds=Object.entries(data.circuits||{});this.address=data.rooms?new Map():null;this.floor=new Set(data.floor);this.walls=new Set(data.walls);this.portals={};for(const [k,o] of Object.entries(data.objects))if(o.o==='portal')(this.portals[o.code]??=[]).push(k);this.history=[];this.reset(state);}
  reset(saved){this.state=saved?clone(saved):{head:K(this.data.start.x,this.data.start.y),facing:this.data.start.facing,tail:[],colors:[],objects:clone(this.data.objects),cracks:Object.fromEntries(Object.entries(this.data.terrain).filter(([k,t])=>t.t==='crumble').map(([k,t])=>[k,t.n])),steps:0,dead:false,won:false,post:false,shadows:clone(this.data.shadows||{}),medals:[]};if(!saved&&this.data.body)Object.assign(this.state,clone(this.data.body));this.history=[];this.events=[];this.recompute();}
  get len(){return this.state.colors.length+1}
  get head(){return point(this.state.head)}
@@ -20,8 +20,12 @@ class Engine{
  pair(k,o=this.state.objects[k]){if(o?.o!=='portal')return null;return this.portals[o.code]?.find(p=>p!==k)||null}
  occupiedColor(k){const a=this.at(k);return a&&a.type!=='bottle'?a.color:null}
  match(k){const t=this.data.terrain[k];if(!t||t.t!=='target')return false;if(this.occupiedColor(k)===t.color)return true;const p=this.pair(k);return !!p&&this.occupiedColor(p)===t.color}
- recompute(){this.active={};for(const [id,ps] of Object.entries(this.data.circuits))this.active[id]=ps.every(p=>this.match(p));}
- room(k){const p=point(k);return typeof this.data.id==='function'?this.data.id(p.x,p.y):this.data.id}
+ recompute(){this.active={};for(const [id,ps] of this.feeds)this.active[id]=ps.every(p=>this.match(p));}
+ room(k){
+  if(typeof this.data.id!=='function')return this.data.id;
+  const cached=this.address?.get(k);if(cached)return cached;
+  const p=point(k),id=this.data.id(p.x,p.y);this.address?.set(k,id);return id
+ }
  aligned(t){
   const nodes={};for(const [k,o] of Object.entries(this.state.objects)){
    const a=o.coveredBox||o;if(a.world?.group===t.group)nodes[a.world.index]=point(k)
@@ -90,7 +94,7 @@ class Engine{
   if(o?.o==='paintbottle'){this.event('dye',k,{color:o.color,from:color});s.objects[k]={o:'box',color:o.color};}
   else if(o?.o==='bomb'){delete s.objects[k];this.event('bomb',k);return;}
   else if(o?.o==='portal'){
-   const p=this.pair(k,o),other=p&&s.objects[p];if(p&&!this.at(p)&&other&&!other.coveredBox){other.coveredBox={o:'box',color};this.event('portal',p,{color:other.color});}
+   const p=this.pair(k,o),other=p&&s.objects[p];if(p&&!this.at(p)&&other&&!other.coveredBox){other.coveredBox={o:'box',color};this.event('portal',p,{color:other.color,arrival:true});}
    else o.coveredBox={o:'box',color};
    this.event('portal',k,{color:o.color});
   }else s.objects[k]={o:'box',color};
@@ -133,8 +137,8 @@ class Engine{
    this.state=s;this.other=null;
   }
   s.steps++;this.recompute();
-  for(const [name,value] of Object.entries(this.active))if(value&&!was[name])this.event('relay',this.data.circuits[name][0],{id:name});
-  if(!s.dead&&!s.post&&s.head===this.data.exit&&(!this.data.circuits.home||this.active.home)){s.won=true;s.post=true;this.event('win',s.head)}
+  for(const [name] of this.feeds)if(this.active[name]&&!was[name])this.event('relay',this.data.circuits[name][0],{id:name});
+  if(!s.dead&&!s.post&&s.head===this.data.exit&&(!this.data.circuits.home||this.active.home)){s.won=true;s.post=true;this.recompute();this.event('win',s.head)}
   this.log=null;this.history.push(log||this.inverse(before,s));if(this.history.length>18000)this.history.shift();
   return true
  }
@@ -165,7 +169,7 @@ class Engine{
    this.advance(to);
   }else if(o?.o==='bean'){delete s.objects[to];this.advance(to,o.color);this.event('bean',to,{color:o.color});}
   else if(o?.o==='bomb'){delete s.objects[to];this.advance(to);s.dead=true;this.event('bomb',to);}
-  else if(o?.o==='portal'){const pair=this.pair(to,o);const land=pair&&!this.at(pair)&&this.pass(pair)?pair:to;this.advance(land);this.event('portal',to,{color:o.color});if(land!==to)this.event('portal',land,{color:o.color});}
+  else if(o?.o==='portal'){const pair=this.pair(to,o);const land=pair&&!this.at(pair)&&this.pass(pair)?pair:to;this.advance(land);this.event('portal',to,{color:o.color});if(land!==to)this.event('portal',land,{color:o.color,arrival:true});}
   else this.advance(to);
   this.damage(s.head,true);if(!s.dead)this.crumbleBody();
   return true;
@@ -174,3 +178,4 @@ class Engine{
 const api={Engine,K,point,clone,dxy};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.SnakeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+

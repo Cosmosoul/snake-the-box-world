@@ -79,6 +79,10 @@ function composeDisplay(screen,bend){
     if(el.matches('.modal-box')){g.beginPath();g.rect(x+3,y+3,w-6,h-6);g.clip()}
     if(el.matches(':focus-visible')){g.strokeStyle='#695636';g.strokeRect(x+4,y+4,w-8,h-8)}
    }
+   if(el.matches('button,input')&&el===document.activeElement){
+    g.lineWidth=3;g.strokeStyle='#172152';g.strokeRect(x-3,y-3,w+6,h+6);
+    g.lineWidth=2;g.strokeStyle='#ffce64';g.strokeRect(x-1,y-1,w+2,h+2)
+   }
    if(el.id==='toast'){rect(x,y,w,h,'#ab9468');rect(x+1,y+1,w-2,h-2,'#181426')}
    if(el.id==='pauseButton'){rect(cx-8,cy-9,6,18,'#1c1b26');rect(cx+2,cy-9,6,18,'#1c1b26')}
    else if(el instanceof HTMLCanvasElement)g.drawImage(el,x,y,w,h);

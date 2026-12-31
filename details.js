@@ -52,7 +52,10 @@ function roomStamp(g,game,D,r,x,y,s){
    g.strokeStyle=COLOR_HEX[t.color];g.lineWidth=.22;g.strokeRect(i+.1,j+.1,.8,.8)
   }
   if(o&&!o.world){g.fillStyle=COLOR_HEX[o.color]||'#efce74';g.fillRect(i+.11,j+.11,.78,.78)}
-  if(t?.t==='door'&&!game.open(k)){g.fillStyle='#b97342';g.fillRect(i,j,1,1)}
+  if(t?.t==='door'){g.fillStyle=game.open(k)?'#90f6b4':'#f19343';g.fillRect(i,j,1,1)}
+  const sh=game.state.shadows[D.id(r.x,r.y)];
+  if(sh&&!sh.dead&&!game.state.post&&sh.head===k){g.fillStyle='#ce86ff';g.fillRect(i,j,1,1)}
+  if(t?.t==='target'&&game.match(k)){g.strokeStyle='#fff3ac';g.lineWidth=.21;g.strokeRect(i,j,1,1)}
   if(D.mouths[k]){
    g.fillStyle=game.connection(k)?'#8ffbd0':atlasInk[r.module];g.fillRect(i,j,1,1);
    if(!game.connection(k)){g.fillStyle='#201724';g.fillRect(i+.18,j+.18,.64,.64)}
@@ -84,7 +87,7 @@ function crtPass(canvas,screen,ui){
  precision highp float;
  varying vec2 uv;
  uniform sampler2D pic,overlay;
- uniform float uiBend;
+ uniform float uiBend, clock;
  uniform vec2 pixel;
  uniform float bend;
  void main(){
@@ -92,7 +95,13 @@ function crtPass(canvas,screen,ui){
   // while maintaining the spacing of all the tiles near the centre.
   vec2 q=uv*(1.0+bend*(.18*uv.yx*uv.yx+.045*uv*uv-.052));
   vec2 p=.5+.5*q;
-  vec2 drift=(vec2(.39,0.)+q*.69)*pixel;
+  float frame=floor(clock/17.);
+  float pulse=mod(clock,17.)-9.8;
+  float band=.18+.64*fract(sin(frame*29.75+3.1)*827.71);
+  float jump=(1.-smoothstep(.025,.11,abs(pulse)))*(1.-smoothstep(.03,.125,abs(p.y-band)));
+  jump*=sin(clock*120.+floor(p.y*100.)*.18);
+  vec2 drift=(vec2(.39+2.5*jump,0.)+q*.69)*pixel;
+  p.x+=jump*pixel.x*.65;
   vec3 original=texture2D(pic,p).rgb;
   vec3 rgb=vec3(texture2D(pic,p+drift).r,original.g,texture2D(pic,p-drift).b);
   vec2 offset=pixel*2.35;
@@ -100,12 +109,14 @@ function crtPass(canvas,screen,ui){
     texture2D(pic,p+vec2(-offset.x,offset.y)).rgb+texture2D(pic,p+vec2(offset.x,-offset.y)).rgb;
   halo*=.25;
   // A fine beam at output resolution and a faint, curved lower-frequency raster.
-  float line=cos(gl_FragCoord.y*2.0943951);
-  float raster=cos(p.y*1.12/pixel.y);
+  float line=cos(gl_FragCoord.y*2.0943951+.34*sin(clock*1.9));
+  float sweep=fract(p.y+.087*clock);
+  float beam=1.-smoothstep(.0,.085,abs(sweep-.5));
+  float raster=cos(p.y*1.12/pixel.y-clock*.84);
   vec3 grille=cos(gl_FragCoord.x*2.0943951+vec3(0.,2.0943951,4.1887902));
   vec3 energy=mix(original,rgb,.65)*1.08+halo*halo*.14+halo*.038;
   float grain=1.-.44*smoothstep(.45,.88,dot(original,vec3(.27,.62,.11)));
-  energy*=vec3(.937)+grain*(vec3(.115*line+.033*raster)+grille*.04);
+  energy*=vec3(.946+.026*beam)+grain*(vec3(.115*line+.033*raster)+grille*.04);
   float radius=dot(q,q);
   // The shoulder of the glass darkens before the edge of the video signal.
   vec2 axis=abs(q);
@@ -135,11 +146,12 @@ function crtPass(canvas,screen,ui){
  for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
  }
+ const timer=gl.getUniformLocation(program,'clock'),still=matchMedia('(prefers-reduced-motion: reduce)');
  const texel=gl.getUniformLocation(program,'pixel'),bend=gl.getUniformLocation(program,'bend');
  return (amount,curve)=>{
   if(gl.isContextLost()){screen.hidden=true;return}
   if(screen.width!==canvas.width||screen.height!==canvas.height){screen.width=canvas.width;screen.height=canvas.height;gl.viewport(0,0,canvas.width,canvas.height)}
-  gl.uniform1f(uiBend,curve);gl.activeTexture(gl.TEXTURE1);
+  gl.uniform1f(timer,still.matches?0:(performance.now()/1000)%1020);gl.uniform1f(uiBend,curve);gl.activeTexture(gl.TEXTURE1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ui);gl.activeTexture(gl.TEXTURE0);
   gl.uniform2f(texel,1/canvas.width,1/canvas.height);gl.uniform1f(bend,amount);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);gl.drawArrays(gl.TRIANGLES,0,3)
@@ -198,60 +210,122 @@ function drawFalls(g,falls,now,r,s){
 }
 
 // Wall detail is kept off playable objects and pressure plates.
-const provinces=[
- null,
- ['#6e6372','#ad9392','#423340','#ae9194'],
- ['#47604b','#9fbb8b','#28362c','#a4b698'],
- ['#467399','#bcdbea','#294967','#add1ec'],
- ['#663134','#f19a63','#351924','#e89565'],
- ['#555662','#b9a480','#252433','#a49d8b']
-];
-function province(D,r){
- const id=D.id(r.x,r.y),x=r.x/7,y=r.y/7;
- if(r.challenge||r.atlas||r.name==='foyer'||D.intro.includes(id))return r.atlas?5:0;
- if(D.bands[0].includes(id))return 2;
- if(D.bands[1].includes(id))return 3;
- if(D.bands[2].includes(id))return 1;
- if(D.ranges[0].includes(id))return 4;
- const a=D.ranges[1].indexOf(id);
- if(a>=0)return a<8?1:a<18?2:a<27?3:a<34?4:5;
- return x<-4?4:y<0?1:0
+const provinces=[null,
+ ['#190928','#431566','#541e78','#8735ad','#cf7cda','#361450'],
+ ['#041e19','#084430','#105335','#287a43','#96c950','#063d30'],
+ ['#061638','#0a3772','#104f8f','#207cb6','#86dffa','#002b57'],
+ ['#2a070b','#64150b','#801e0a','#ad330c','#ff8841','#58220a'],
+ ['#270d08','#63300e','#793b0b','#ac5816','#f7a646','#352008']];
+function province(D,r){return D.zones[D.id(r.x,r.y)]||0}
+const brickArt=new Map();
+function regionalWall(c,x,y,s,wallSet,cx,cy,z){
+ if(!z){drawWall(c,x,y,s,wallSet,cx,cy);return}
+ const seed=((cx*61^cy*83)>>>0)%16,cap=!wallSet.has(cx+','+(cy-1)),id=z*64+seed+(cap?32:0);
+ if(!brickArt.has(id)){
+  const cv=document.createElement('canvas');cv.width=cv.height=80;
+  const g=cv.getContext('2d'),[grout,deep,face,bevel,edge]=provinces[z];
+  const bar=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+  bar(0,0,80,80,grout);
+  function brick(x,y,w,h,n){
+   bar(x,y,w-2,h-2,deep);bar(x+1,y+1,w-4,h-5,(n+seed)%4?face:deep);
+   bar(x,y,w-2,2,bevel);bar(x+1,y+2,1,h-6,bevel);
+   bar(x+2,y+3,5+(seed+3*n)%9,1,bevel);
+   for(let i=0;i<5;i++)bar(x+3+(seed*17+i*19+n*11)%(w-9),y+7+(seed*7+13*i+n*3)%(h-15),2+(i%3),1,grout+'4a');
+  }
+  brick(0,0,40,40,0);brick(40,0,40,40,1);brick(0,40,20,40,2);brick(20,40,60,40,3);
+  bar(0,0,80,2,edge);
+  if(z===1){
+   if(cap){bar(0,0,80,11,grout);for(let i=0;i<4;i++){bar(i*20,1,15,10,bevel);bar(i*20,1,15,2,edge)}bar(0,11,80,2,edge)}
+   if(seed%5===3){bar(12,13,16,23,grout);bar(16,9,8,27,grout);bar(17,14,6,21,'#220c3c');bar(17,31,6,2,bevel)}
+  }
+  if(z===2){
+   for(let i=0;i<10;i++){
+    let h=((seed+i*i*3)%11)+2;
+    bar(i*8,1,8,h,cap?'#4d922d':'#27652c');bar(i*8,1,8,cap?4:2,cap?'#97cd53':'#71a540');
+    if(i%4===seed%4){bar(i*8+1,h,3,6,bevel);bar(i*8+4,h+3,3,3,'#6caa38')}
+   }
+  }
+  if(z===3){
+   bar(0,0,80,cap?6:2,edge);
+   for(let i=0;i<3;i++){let u=(seed*17+i*21)%74;for(let j=0;j<3;j++)bar(u+j,4*j+2,6-j*2,5,cap?edge:bevel)}
+   if(seed%3===1)for(let j=0;j<5;j++)bar(53+j*3,62-j*3,5,2,bevel)
+  }
+  if(z===4){
+   bar(0,38,80,2,'#470910');
+   if(seed%3!==1){let p=4+seed*2;bar(p,38,26,2,'#ee4806');bar(p+3,38,10,2,edge);bar(18,40,2,8+seed,'#da3906')}
+   if(cap){bar(0,0,80,3,'#fa600d');bar(8,0,24,2,'#ffbf45')}
+  }
+  if(z===5){
+   for(let u of [3,68]){
+    bar(0,u,80,8,grout);bar(0,u,80,2,bevel);
+    for(let a of [5,69]){bar(a,u+2,5,4,'#854116');bar(a,u+2,4,2,edge)}
+   }
+   if(seed%4===0){bar(7,14,24,19,grout);for(let i=0;i<3;i++)bar(9,17+i*5,20,2,bevel)}
+  }
+  brickArt.set(id,cv)
+ }
+ c.drawImage(brickArt.get(id),x,y,s,s)
 }
 function finishTiles(c,D,r,game,s){
  const z=province(D,r);if(!z)return;
- const [wall,light,shade,tint]=provinces[z];
+ const [, , , ,light,tint]=provinces[z];
  for(let j=0;j<7;j++)for(let i=0;i<7;i++){
-  const x=r.x+i,y=r.y+j,k=x+','+y,h=Math.abs((x*271+y*593)%41);
-  if(game.state.post&&D.bridges.has(k))continue;
-  c.save();c.translate(x*s,y*s);
-  if(game.walls.has(k)){
-   c.globalAlpha=z===4?.3:.69;c.fillStyle=wall;c.fillRect(0,0,s,s);
-   c.globalAlpha=.64;c.fillStyle=shade;c.fillRect(0,0,s,3);c.fillRect(0,39,s,3);
-   c.fillRect(38,0,3,40);c.fillRect(0,40,3,40);
-   c.fillStyle=light;c.globalAlpha=.42;c.fillRect(3,4,s-6,2);
-   if(z===1){
-    c.fillRect(3,42,75,2);if(j===0)for(const x of [5,34,63])c.fillRect(x,7,13,8)
-   }else if(z===2){
-    for(let q=0;q<6;q++)c.fillRect(q*13,3,13,3+(h+q*q)%12)
-   }else if(z===3){
-    c.fillRect(1,1,78,6);for(let q of [8,22,59])c.fillRect(q,6,6,5+h%12);
-    c.fillStyle='#d5edff';c.fillRect(6,11,26,2)
-   }else if(z===4){
-    c.globalAlpha=.58;c.fillRect(3,40,21+h,2);c.fillRect(39,18+h%15,2,8)
-   }else{
-    c.fillStyle=shade;c.fillRect(3,3,74,7);c.fillRect(3,70,74,7);
-    c.fillStyle=light;for(let x of [6,69])for(let y of [4,71])c.fillRect(x,y,4,4);
-    if(h%3===1)for(let q=0;q<5;q++)c.fillRect(22+q*8,30,4,19)
-   }
-  }else if(game.floor.has(k)&&!D.terrain[k]&&!D.saves.includes(k)&&!D.arcs[k]&&!D.after[k]){
-   c.fillStyle=tint;c.globalAlpha=.075;c.fillRect(0,0,s,s);
-   c.globalAlpha=.13;
-   if(z===1)c.fillRect(4,5,72,2);
-   if(z===2){c.fillRect(7,64,3,6);c.fillRect(11,60,3,8)}
-   if(z===3){for(let q=0;q<4;q++)c.fillRect(6+q*4,18-q*4,5,2)}
-   if(z===4)c.fillRect(6,70,9+h%13,2);
-   if(z===5){c.fillRect(4,4,2,72);c.fillRect(74,4,2,72)}
-  }
+  const x=r.x+i,y=r.y+j,k=x+','+y;
+  if(!game.floor.has(k)||D.terrain[k]||D.saves.includes(k)||D.arcs[k]||D.after[k])continue;
+  c.save();c.translate(x*s,y*s);c.fillStyle=tint;c.globalAlpha=.21;c.fillRect(0,0,s,s);
+  c.fillStyle=light;c.globalAlpha=.13;
+  if(z===1)c.fillRect(4,5,72,2);
+  if(z===2){c.fillRect(7,64,3,6);c.fillRect(11,60,3,8)}
+  if(z===3){for(let q=0;q<4;q++)c.fillRect(6+q*4,18-q*4,5,2)}
+  if(z===4)c.fillRect(6,70,13,2);
+  if(z===5){c.fillRect(4,4,2,72);c.fillRect(74,4,2,72)}
   c.restore()
+ }
+}
+// Follow the physical room graph. An unplugged lead ends at its local jack.
+function roomBus(g,D,game,r,s,now){
+ const a=D.atlases[r.atlas],here=D.id(r.x,r.y),door=D.rooms[a.host],pins=D.circuits[r.atlas];
+ const center=k=>k.split(',').map(n=>(+n+.5)*s);
+ const end=(k,n)=>center(k).map((v,i)=>v+(i?D.mouths[k].dy:D.mouths[k].dx)*n);
+ const boxes=game.atlasPositions(r.atlas);
+ for(let [i,k] of pins.entries()){
+  const id=game.room(k),on=game.match(k),color=COLOR_HEX[D.terrain[k].color],offset=(i-(pins.length-1)/2)*7;
+  function lead(u,v){
+   if(!u||!v)return;
+   g.save();g.lineJoin='round';g.lineCap='round';
+   const y=Math.min((r.y+5.58)*s,Math.max((r.y+1.42)*s,u[1]))+offset,x=v[0]+offset;
+   g.beginPath();g.moveTo(...u);if(here!==a.host&&Math.abs(v[1]-u[1])>Math.abs(v[0]-u[0])){
+    g.lineTo(x,u[1]);g.lineTo(x,v[1])
+   }else{g.lineTo(u[0],y);g.lineTo(x,y);g.lineTo(x,v[1])}
+   g.lineTo(...v);
+   g.strokeStyle='#100d19';g.lineWidth=6;g.stroke();g.lineWidth=2.8;g.strokeStyle=on?color:'#9a8260';g.stroke();
+   g.lineWidth=1.6;g.setLineDash(on?[6,22]:[2,8]);g.lineDashOffset=on?-now/47:0;g.strokeStyle=on?'#ffffdd':color;g.stroke();
+   for(let [x,y] of [u,v]){g.fillStyle='#130f19';g.fillRect(x-5,y-5,10,10);g.fillStyle=color;g.fillRect(x-3,y-3,6,6)}
+   g.restore()
+  }
+  const q=[[id,[]]],seen=new Set([id]);let path;
+  for(let [v,list] of q){
+   if(v===a.host){path=list;break}
+   for(let mouth of a.lips.filter(k=>D.mouths[k].rid===v)){
+    let dest=game.connection(mouth);if(!dest)continue;
+    let next=game.room(dest);if(seen.has(next))continue;
+    seen.add(next);q.push([next,[...list,[mouth,dest]]])
+   }
+  }
+  let src=center(k);
+  if(path){
+   for(let [out,into] of path){
+    if(game.room(out)===here)lead(src,end(out,34));
+    src=end(into,34)
+   }
+  }else if(id===here){
+   const lip=a.lips.filter(z=>game.room(z)===id).sort((x,y)=>Math.hypot(...center(x).map((v,j)=>v-src[j]))-Math.hypot(...center(y).map((v,j)=>v-src[j])))[0];
+   lead(src,end(lip,34))
+  }
+  if(here===a.host){
+   const box=boxes[id];if(!box)continue;
+   const port=path?src:[(box.x+.5)*s,(box.y+.5)*s];
+   lead(port,[(door.x+5.5)*s,(door.y+3.5)*s+offset])
+  }
  }
 }
