@@ -8,7 +8,7 @@ function composeDisplay(screen,bend){
   return [(1+a*(1+k*(.18*b*b+.045*a*a-.052)))*innerWidth/2,
           (1+b*(1+k*(.18*a*a+.045*b*b-.052)))*innerHeight/2]
  }
- function hit(x,y){return document.elementFromPoint(x,y)?.closest('button,input,#largeMap,label,.modal-box')}
+ function hit(x,y){return document.elementFromPoint(x,y)?.closest('button,input,#largeMap,label,#langList,.modal-box')}
  function adjust(e,x){
   const r=e.getBoundingClientRect();
   e.value=e.min*1+(e.max-e.min)*Math.min(1,Math.max(0,(x-r.left-7)/Math.max(1,r.width-14)));
@@ -16,7 +16,7 @@ function composeDisplay(screen,bend){
  }
  // Forward a drag to the object originally grabbed, even outside its bounds.
  for(const type of ['pointerdown','pointermove','pointerup','pointercancel'])window.addEventListener(type,e=>{
-  if(!e.isTrusted||screen.hidden&&!active.has(e.pointerId))return;
+  if(!e.isTrusted||!$('film').hidden||screen.hidden&&!active.has(e.pointerId))return;
   const [x,y]=source(e.clientX,e.clientY),target=hit(x,y);
   hovered=target?.matches('button:enabled')?target:null;
   document.body.style.cursor=target?.matches('input,button,label')?'pointer':target===$('largeMap')?'grab':'';
@@ -26,7 +26,14 @@ function composeDisplay(screen,bend){
   e.stopImmediatePropagation();
   if(type==='pointerdown')e.preventDefault();
   if(el&&!el.disabled){
-   if(el.type==='range'){if(type==='pointerdown'||type==='pointermove')adjust(el,x)}
+   const list=el.closest('#langList');
+   if(list&&(el===list||drag.scroll||type==='pointermove'&&Math.abs(y-drag.y)>5)){
+    drag.scroll=true;
+    if(el===list){const r=list.getBoundingClientRect();list.scrollTop=(y-r.top)/r.height*list.scrollHeight-list.clientHeight/2}
+    else list.scrollTop+=drag.y-y;
+    drag.y=y
+   }
+   else if(el.type==='range'){if(type==='pointerdown'||type==='pointermove')adjust(el,x)}
    else if(el.matches('#largeMap,[data-dir]')){
     el.dispatchEvent(new PointerEvent(type,{pointerId:e.pointerId,pointerType:e.pointerType,clientX:x,clientY:y,buttons:e.buttons,bubbles:true,cancelable:true}))
    }else if(el.matches('.modal-box')){
@@ -43,6 +50,7 @@ function composeDisplay(screen,bend){
  window.addEventListener('wheel',e=>{
   if(!e.isTrusted||screen.hidden)return;
   const [x,y]=source(e.clientX,e.clientY),el=hit(x,y);
+  if(el?.closest('#langList')){e.stopImmediatePropagation();e.preventDefault();$('langList').scrollTop+=e.deltaY;return}
   if(el===$('largeMap')){
    e.stopImmediatePropagation();e.preventDefault();
    el.dispatchEvent(new WheelEvent('wheel',{clientX:x,clientY:y,deltaY:e.deltaY,bubbles:true,cancelable:true}))
@@ -69,7 +77,8 @@ function composeDisplay(screen,bend){
    }
    g.save();
    if(el.classList.contains('overlay'))rect(x,y,w,h,'#02010bd5');
-   if(el.id==='credits')rect(x,y,w,h,'#060415fa');
+   if(el.id==='langList'){rect(x,y,w,h,'#393449');g.beginPath();g.rect(x,y,w,h);g.clip()}
+   if(el.id==='message'&&el.closest('.manual')){rect(x,y,w,h,'#1d1d34');for(let i=1;i<6;i++)rect(x+14,y+i*(el.firstChild.offsetHeight)+10,w-28,1,'#373853')}
    if(el.matches('button,.hud-panel,.modal-box,.mapWindow,.notification,kbd')){
     if(el.matches('#idle kbd')){
      const t=(now%2650)/2650;g.translate(cx,cy);g.rotate(t<.52?0:.103*Math.sin((t-.52)*Math.PI*4/.48)*Math.sin((t-.52)*Math.PI/.48));g.translate(-cx,-cy)
@@ -116,9 +125,13 @@ function composeDisplay(screen,bend){
      }
     }
    }
+   if(el.id==='langList'){
+    const k=el.clientHeight/el.scrollHeight;
+    rect(x+w-10,y,10,h,'#3a354a');rect(x+w-9,y+el.scrollTop*k,8,h*k,'#ffd77a')
+   }
    g.restore()
   }
-  for(const id of ['hud','logo','toast','mapOverlay','pauseOverlay','dialog','credits','curtain'])render($(id));
+  for(const id of ['hud','logo','version','toast','mapOverlay','pauseOverlay','dialog','curtain'])render($(id));
   g.restore()
  }
  return {paint,source}

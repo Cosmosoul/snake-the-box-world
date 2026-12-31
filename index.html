@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Snake the Box · 蛇箱</title>
 <link rel="stylesheet" href="fonts/pixel.css">
-<link rel="stylesheet" href="world.css?v=solstice6">
+<link rel="stylesheet" href="world.css?v=090">
 </head>
 <body>
 <canvas id="gameCanvas" aria-label="蛇箱"></canvas>
@@ -19,21 +19,21 @@
  <div id="completion" class="notification" hidden>远处亮起了七彩的光。<button id="finishClose">返回探索</button></div>
  <canvas id="prizeLayer" width="1" height="1" hidden aria-hidden="true"></canvas>
 </div>
-<div id="logo">Snake the Box</div>
+<div id="version">V0.9.0</div><div id="logo">Snake the Box</div>
 <div class="overlay" id="mapOverlay" hidden>
  <section class="mapWindow"><header><h2>世界地图</h2><div><button id="minus">Q −</button><button id="plus">E +</button><button id="locate">定位</button><button id="mapClose">×</button></div></header>
- <canvas id="largeMap"></canvas><footer><span>◎ 当前位置</span><span>◇ 存档点</span><span id="finishKey" hidden>◇ 终点</span><span id="legend">拖动平移 · 滚轮缩放</span></footer></section>
+ <canvas id="largeMap"></canvas></section>
 </div>
 <div id="pauseOverlay" class="overlay" hidden><section class="modal-box">
 <h2 id="pauseTitle">暂停</h2>
-<div class="languages"><button id="prevLang" aria-label="◀">◀</button><button id="language">简体中文</button><button id="nextLang" aria-label="▶">▶</button></div>
+<div class="languages"><button id="language" aria-haspopup="listbox" aria-expanded="false"></button><div id="langList" role="listbox" hidden></div></div>
 <label class="slider-row">音乐<input type="range" id="music" min="0" max="100"><output id="musicValue"></output></label>
 <label class="slider-row">音效<input type="range" id="sound" min="0" max="100"><output id="soundValue"></output></label>
-<label><input type="checkbox" id="curve"> CRT 曲面</label>
+<label id="rumbleLine" hidden><input type="checkbox" id="rumble"> Vibration</label><label><input type="checkbox" id="curve"> CRT 曲面</label>
 <label class="slider-row">曲率<input id="bend" type="range" min="0" max="165"><output id="bendValue"></output></label>
-<div class="modal-actions"><button id="resumeButton">继续</button><button id="restore">回到存档点</button><button id="leave">离开秘室</button><button id="titleButton">返回起点菜单</button></div></section></div>
+<div id="padHint" hidden></div><div class="modal-actions"><button id="resumeButton">继续</button><button id="restore">回到存档点</button><button id="leave">离开秘室</button><button id="titleButton">返回起点菜单</button></div></section></div>
 <div id="dialog" class="overlay" hidden><section class="modal-box"><h2 id="dialogTitle"></h2><p id="message"></p><div class="modal-actions"><button id="ok">确定</button><button id="cancel">取消</button></div></section></div>
 <div class="crt"></div><div id="toast" role="status" hidden></div><div id="curtain"></div>
-<div id="credits" hidden><div id="roll"></div><button id="skip">返回</button></div>
-<script src="art.js"></script><script src="audio.js?v=solstice7"></script><script src="world-data.js?v=solstice5"></script><script src="engine.js?v=solstice6"></script><script src="details.js?v=solstice5"></script><script src="credits.js"></script><script src="display.js?v=solstice5"></script><script src="languages.js?v=solstice5"></script><script src="world.js?v=solstice7"></script>
+<canvas id="film" hidden></canvas><button id="skip" hidden></button>
+<script src="art.js"></script><script src="score.js?v=090"></script><script src="audio.js?v=090"></script><script src="world-data.js?v=090"></script><script src="engine.js?v=090"></script><script src="details.js?v=090"></script><script src="display.js?v=090"></script><script src="languages.js?v=090"></script><script src="cinema.js?v=090"></script><script src="world.js?v=090"></script>
 </body></html>

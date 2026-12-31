@@ -16,54 +16,71 @@ const AUDIO = {
       this.comp.release.value = 0.25;
       this.comp.connect(this.ctx.destination);
       this.master = this.ctx.createGain();
-      this.master.gain.value = 1.25;
+      this.master.gain.value = 1.08;
       this.master.connect(this.comp);
       this.musicGain = this.ctx.createGain(); this.musicGain.gain.value = Save.data.musicVol; this.musicGain.connect(this.master);
-      this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = Save.data.sfxVol; this.sfxGain.connect(this.master);
+      this.sfxGain = this.ctx.createGain(); this.sfxGain.gain.value = Save.data.sfxVol; this.filmBus=this.ctx.createGain();this.filmBus.gain.value=Save.data.musicVol;this.filmBus.connect(this.master);
+      const hp=this.ctx.createBiquadFilter(),lp=this.ctx.createBiquadFilter();
+      hp.type='highpass';hp.frequency.value=44;hp.Q.value=.45;
+      lp.frequency.value=5950;lp.Q.value=.47;
+      this.sfxGain.connect(hp);hp.connect(lp);lp.connect(this.master);this.prepare();
     }catch(e){ console.warn('Audio init failed', e); }
   },
   resume(){ this.init(); if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
-  setMusicVol(v){ Save.data.musicVol = v; Save.save(); if(this.musicGain) this.musicGain.gain.value = v; },
+  setMusicVol(v){ Save.data.musicVol = v; Save.save(); if(this.musicGain){this.musicGain.gain.setTargetAtTime(this.inFilm?0:v,this.ctx.currentTime,.035);this.filmBus.gain.setTargetAtTime(v,this.ctx.currentTime,.035)} },
   setSfxVol(v){ Save.data.sfxVol = v; Save.save(); if(this.sfxGain) this.sfxGain.gain.value = v; },
-  playNote(freq, dur, type, vol, delay, dest){
-    if(!this.ctx) return;
-    const t = this.ctx.currentTime + (delay || 0);
-    const osc = this.ctx.createOscillator();
-    const g = this.ctx.createGain();
-    osc.type = type || 'sine';
-    osc.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol || 0.1, t + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    osc.connect(g); g.connect(dest || this.sfxGain);
-    osc.start(t); osc.stop(t + dur + 0.05);
+  bank:new Map(),voices:new Map(),last:new Map(),recent:new Map(),
+  prepare(){
+    if(this.prepared)return;this.prepared=true;
+    this.install=(name,list)=>{
+      this.bank.set(name,list.map(a=>{const b=this.ctx.createBuffer(2,a[0].length,24000);a.forEach((ch,i)=>b.copyToChannel(ch,i));return b}))
+    };
+    this.install('intro',[studioPCM('intro')]);
+    const workerText='const make='+studioPCM.toString()+';onmessage=e=>{for(const [name,n] of e.data){const set=Array.from({length:n},(_,i)=>make(name,17+7919*i));postMessage([name,set],set.flat().map(a=>a.buffer))}}';
+    const names=Object.entries({walk:9,push:8,bump:4,seam:4,menu:1,undo:1,shadow:4,cut:4,door:4,world:4,glass:5,portal:1,dye:3,bean:1,crumble:4,bomb:3,save:1,relay:1,medal:1,firework:5,win:1,complete:1,end:1});
+    const url=URL.createObjectURL(new Blob([workerText],{type:'text/javascript'}));
+    const worker=new Worker(url);
+    worker.onmessage=({data:[name,set]})=>{this.install(name,set);if(name==='end'){worker.terminate();URL.revokeObjectURL(url)}};
+    worker.postMessage(names)
+  },
+  cancel(group,ramp=.025){
+    const v=this.voices.get(group);if(!v)return;
+    const t=this.ctx.currentTime;
+    v.g.gain.cancelScheduledValues(t);v.g.gain.setTargetAtTime(0,t,ramp/4);v.src.stop(t+ramp);this.voices.delete(group)
+  },
+  emit(group,buffer,bus,level,offset=0){
+    if(!buffer||offset>=buffer.duration)return;
+    this.cancel(group);
+    const src=this.ctx.createBufferSource(),g=this.ctx.createGain();
+    src.buffer=buffer;g.gain.value=level;src.connect(g);g.connect(bus);
+    const voice={src,g};this.voices.set(group,voice);
+    src.onended=()=>{src.disconnect();g.disconnect();if(this.voices.get(group)===voice)this.voices.delete(group)};
+    src.start(0,Math.max(0,offset))
+  },
+  film(cue,offset=0){
+    if(!this.ctx||this.ctx.state!=='running'||!this.bank.has(cue))return false;
+    this.musicGain.gain.setTargetAtTime(0,this.ctx.currentTime,.055);
+    this.inFilm=true;this.emit('film',this.bank.get(cue)[0],this.filmBus,.91,offset);return true
+  },
+  finishFilm(){
+    if(!this.ctx)return;
+    this.cancel('film',.26);this.inFilm=false;
+    this.musicGain.gain.setTargetAtTime(Save.data.musicVol,this.ctx.currentTime,.23)
   },
   fx(name){
-    if(!this.ctx||!this.sfxGain)return;
-    const t=this.ctx.currentTime;
-    if(this.lastFx===name&&t-this.fxTime<(name==='bump'?.32:.075))return;
-    this.fxTime=t;this.lastFx=name;
-    const specs={
-      walk:[125,62,.055,.045],push:[150,52,.122,.12],glass:[1240,890,.13,.058],bump:[83,57,.07,.025],
-      portal:[310,790,.24,.07],world:[90,255,.26,.1],bean:[530,857,.105,.089],undo:[414,207,.095,.055],
-      crumble:[238,48,.32,.092],dye:[602,944,.16,.076],relay:[252,480,.16,.08],bomb:[160,27,.34,.16],
-      cut:[420,110,.135,.088],save:[660,880,.24,.067],medal:[660,1320,.4,.07],menu:[450,669,.11,.07],
-      seam:[155,255,.12,.05],win:[330,660,.46,.09],complete:[550,1100,.65,.09],shadow:[285,149,.1,.054],
-      door:[195,80,.18,.074],return:[392,594,.28,.075]
-    };
-    const [a,b,d,v]=specs[name]||specs.walk;
-    const o=this.ctx.createOscillator(),g=this.ctx.createGain();
-    o.type=['walk','push','crumble','world','bomb','door'].includes(name)?'triangle':'sine';
-    o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+d*.76);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+d);
-    o.connect(g);g.connect(this.sfxGain);o.start(t);o.stop(t+d+.01);
-    if(['bomb','cut','crumble','push','door'].includes(name))this.noise(t,d*.8,name==='bomb'?390:1700,v*.65,this.sfxGain);
-    if(name==='crumble'){
-     this.noise(t+.054,.09,2650,.036,this.sfxGain);
-     this.noise(t+.214,.18,380,.045,this.sfxGain)
-    }
-    if(['save','medal','win','complete','glass','relay'].includes(name))
-     this.playNote(b*1.5,d*.86,'sine',v*.46,d*.36,this.sfxGain);
+    const bank=this.bank.get(name);if(!bank||!this.ctx||this.ctx.state!=='running')return;
+    const t=this.ctx.currentTime,fire=name==='firework',prize=['save','medal','win','complete'].includes(name);
+    const frequent=['push','glass','walk','bump','shadow','seam'].includes(name);
+    const bus=fire?'sky':prize?'prize':frequent?'motion':'action';
+    const gap=fire?.41:name==='bump'?.36:prize?.19:frequent?.071:.096;
+    if(t-(this.last.get(bus)??-9)<gap||frequent&&t-(this.last.get('prize')??-9)<.135)return;
+    this.last.set(bus,t);
+    const past=this.recent.get(name)||[],pool=bank.filter(x=>!past.includes(x));
+    const chosen=pool[Math.floor(Math.random()*pool.length)];
+    this.recent.set(name,[chosen,...past].slice(0,Math.min(3,bank.length-1)));
+    if(prize)this.cancel('motion');
+    const group=fire?'sky'+(this.skyIndex=1-(this.skyIndex||0)):bus;
+    this.emit(group,chosen,this.sfxGain,fire?.72:frequent?.76:1);
   },
   noise(time,dur,freq,volume,bus){
     const c=this.ctx;
@@ -93,7 +110,7 @@ const AUDIO = {
      [0,77,3,76,6,72,10,69,13,65],[2,64,4,67,9,71,14,67],[1,64,6,62,9,60,12,64],[2,61,5,64,10,70,14,73]];
     let n=0,at=ctx.currentTime+.08;
     this.musicTimer=setInterval(()=>{
-      if(ctx.state!=='running')return;
+      if(ctx.state!=='running'||this.inFilm)return;
       if(at<ctx.currentTime)at=ctx.currentTime+.015;
       while(at<ctx.currentTime+.16){
        const i=n%16,b=(n>>4)%16,cycle=Math.floor(n/256)%4,ch=harmony[b],a=lead[b],t=at+(i%2?.014:0);

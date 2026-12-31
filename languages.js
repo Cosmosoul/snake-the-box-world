@@ -16,7 +16,13 @@ ru:'Русский|Ходы|Медали|Карта|Отмена|Ещё раз|�
 tr:'Türkçe|Adım|Madalya|Harita|Geri al|Tekrar dene|Gökkuşağı ışıkları belirdi.|Keşfet|Dünya haritası|Ortala|Sen|Kayıt|Hedef|Sürükle · Tekerlekle büyüt|◎ Sınavlar   ◆ Dönüş   ● Madalya|Ayarlar|Duraklatıldı|Müzik|Efektler|CRT ekran|Eğrilik|Devam|Yükle|Sınavdan çık|Kavşağa dön|Ana menü|Tamam|İptal|Geri|Oyun kaydedildi|Kayıt başarısız. Boş alanı denetle.|Yükle|Kayıt yok.|Çıkış|Oyunun kaydedildiğinden emin ol.|Sekmeyi elle kapat.|Madalya alındı|Son kayıttan sonraki adımlar kaybolacak.|Kontroller|Hareket et ve it|Yeni oyun|Parlayan eşkenar dörtgen tek kaydın üzerine yazar.|Oyun tasarımı|Özel teşekkürler|Durup düşünen herkese|Tüm madalyalar alındı|Oynadığın için teşekkürler',
 pl:'Polski|Kroki|Medale|Mapa|Cofnij|Spróbuj ponownie|W oddali lśnią barwy tęczy.|Odkrywaj|Mapa świata|Wyśrodkuj|Ty|Zapis|Meta|Przeciągnij · Rolka zmienia skalę|◎ Próby   ◆ Powrót   ● Medale|Ustawienia|Pauza|Muzyka|Efekty|Ekran CRT|Krzywizna|Wznów|Wczytaj|Opuść próbę|Wróć do rozwidlenia|Menu główne|OK|Anuluj|Wróć|Gra zapisana|Błąd zapisu. Sprawdź wolne miejsce.|Wczytaj|Brak zapisu.|Wyjdź|Sprawdź, czy gra jest zapisana.|Zamknij kartę ręcznie.|Zdobyto medal|Utracisz ruchy wykonane od ostatniego zapisu.|Sterowanie|Ruch i pchanie|Nowa gra|Świecący romb nadpisuje jedyny zapis.|Projekt gry|Podziękowania|Dla wszystkich, którzy przystanęli pomyśleć|Wszystkie medale|Dziękujemy za grę'
 };
-const codes=Object.keys(rows),lang=navigator.language||'en',auto=lang.startsWith('zh')?(/TW|HK|Hant|MO/i.test(lang)?'zh-TW':'zh-CN'):codes.find(x=>x.split('-')[0]===lang.split('-')[0])||'en';
+const codes=Object.keys(rows);
+const detect=value=>{
+ const raw=value.replaceAll('_','-').toLowerCase(),base=raw.split('-')[0];
+ if(base==='zh')return /tw|hk|hant|mo/.test(raw)?'zh-TW':'zh-CN';
+ return codes.find(c=>c.split('-')[0]===base)||'en'
+};
+const auto=detect(navigator.language||navigator.languages?.[0]||'en');
 let code=codes.includes(Save.data.lang)?Save.data.lang:auto;
 const dict={};
 for(const key of codes){
@@ -26,5 +32,6 @@ for(const key of codes){
 }
 const t=k=>dict[code][k];
 function swap(n){code=codes[(codes.indexOf(code)+n+codes.length)%codes.length];Save.data.lang=code;Save.save()}
-return {t,swap,get code(){return code}}
+function select(c){if(codes.includes(c)){code=c;Save.data.lang=c;Save.save()}}
+return {t,swap,select,codes,detect,name:c=>dict[c].name,get code(){return code}}
 })();

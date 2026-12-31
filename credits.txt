@@ -1,0 +1,15 @@
+# UTF-8 · 空行分组。以 @ 开头的独立行按游戏语言显示，其他行原样显示。
+Snake the Box
+Starberry Studio
+
+@design
+Cosmosoul
+
+@thanks
+@everyone
+
+@complete
+46 / 46
+
+Starberry Studio
+士塔啤梨工作室
