@@ -274,7 +274,7 @@ const shellColors=[
 function celebrate(finale){
  const quiet=reduced(),start=performance.now(),seed=Math.floor(Math.random()*6);
  const waves=quiet?2:finale?8:4,interval=quiet?620:finale?510:440;
- // One report per wave, with the other blooms offset from its beat.
+ // Stagger blooms within each wave.
  for(let i=0;i<waves;i++){
   const last=i===waves-1,count=quiet?2:last?(finale?10:7):finale?7:6;
   for(let j=0;j<count;j++){
@@ -294,7 +294,7 @@ function celebrate(finale){
     depth:.27+((n*7+seed)%11)*.045,
     size:(j===0||last?1:.67+Math.random()*.24)*(finale?1.14:1),
     t:start+(quiet?0:265)+i*interval+j*(last?41:69),life:quiet?1050:(finale?1850:1480)*(j===0||last?1:.84),
-    sound:j===0,drift:Math.random()-.5})
+    drift:Math.random()-.5})
   }
  }
 }
@@ -326,7 +326,6 @@ function fireworks(now){
    }
    continue
   }
-  if(!q.sent){q.sent=true;if(q.sound&&age<240)AUDIO.fx('firework')}
   const fade=(1-t)**.94*(q.quiet?.38:1);
   const glow=radius*(.38+.8*t),g=c.createRadialGradient(cx,cy,0,cx,cy,glow);
   g.addColorStop(0,q.heart);g.addColorStop(.25,q.color);g.addColorStop(1,q.color+'00');
