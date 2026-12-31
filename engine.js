@@ -18,6 +18,14 @@ class Engine{
   }
   const o=s.objects[k];if(!o)return null;if(o.o==='box'||o.o==='paintbottle')return {type:o.o==='box'?'box':'bottle',color:o.color,o};if(o.o==='portal'&&o.coveredBox)return {type:'box',color:o.coveredBox.color,o:o.coveredBox,covered:true};return null}
  pair(k,o=this.state.objects[k]){if(o?.o!=='portal')return null;return this.portals[o.code]?.find(p=>p!==k)||null}
+ tryPortal(k){
+  const p=this.pair(k);
+  if(!p||this.state.objects[p]?.o!=='portal'||this.at(p)||!this.pass(p))return null;
+  // A transfer always has two ends. Merely standing on a blocked gate has none.
+  this.event('portal',k,{color:this.state.objects[k].color});
+  this.event('portal',p,{color:this.state.objects[p].color,arrival:true});
+  return p;
+ }
  occupiedColor(k){const a=this.at(k);return a&&a.type!=='bottle'?a.color:null}
  match(k){const t=this.data.terrain[k];if(!t||t.t!=='target')return false;if(this.occupiedColor(k)===t.color)return true;const p=this.pair(k);return !!p&&this.occupiedColor(p)===t.color}
  recompute(){this.active={};for(const [id,ps] of this.feeds)this.active[id]=ps.every(p=>this.match(p));}
@@ -94,9 +102,8 @@ class Engine{
   if(o?.o==='paintbottle'){this.event('dye',k,{color:o.color,from:color});s.objects[k]={o:'box',color:o.color};}
   else if(o?.o==='bomb'){delete s.objects[k];this.event('bomb',k);return;}
   else if(o?.o==='portal'){
-   const p=this.pair(k,o),other=p&&s.objects[p];if(p&&!this.at(p)&&other&&!other.coveredBox){other.coveredBox={o:'box',color};this.event('portal',p,{color:other.color,arrival:true});}
-   else o.coveredBox={o:'box',color};
-   this.event('portal',k,{color:o.color});
+   const dest=this.tryPortal(k)||k;
+   s.objects[dest].coveredBox={o:'box',color};
   }else s.objects[k]={o:'box',color};
   if(world&&o?.o!=='bomb'){
    const dest=o?.o==='portal'?(s.objects[this.pair(k)]?.coveredBox&&!o.coveredBox?s.objects[this.pair(k)].coveredBox:o.coveredBox):s.objects[k];
@@ -169,7 +176,7 @@ class Engine{
    this.advance(to);
   }else if(o?.o==='bean'){delete s.objects[to];this.advance(to,o.color);this.event('bean',to,{color:o.color});}
   else if(o?.o==='bomb'){delete s.objects[to];this.advance(to);s.dead=true;this.event('bomb',to);}
-  else if(o?.o==='portal'){const pair=this.pair(to,o);const land=pair&&!this.at(pair)&&this.pass(pair)?pair:to;this.advance(land);this.event('portal',to,{color:o.color});if(land!==to)this.event('portal',land,{color:o.color,arrival:true});}
+  else if(o?.o==='portal')this.advance(this.tryPortal(to)||to);
   else this.advance(to);
   this.damage(s.head,true);if(!s.dead)this.crumbleBody();
   return true;

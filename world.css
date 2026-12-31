@@ -244,3 +244,7 @@ body.warped button:active{transform:none}
 }
 
 .overlay :is(button,input):focus-visible{outline:3px solid #ffcf58;outline-offset:2px;box-shadow:0 0 0 6px #182044}
+
+#prizeLayer{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#length strong{display:inline-block;font:inherit}
+#collected{min-width:2ch;text-align:center}

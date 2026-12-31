@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Snake the Box · 蛇箱</title>
 <link rel="stylesheet" href="fonts/pixel.css">
-<link rel="stylesheet" href="world.css?v=solstice5">
+<link rel="stylesheet" href="world.css?v=solstice6">
 </head>
 <body>
 <canvas id="gameCanvas" aria-label="蛇箱"></canvas>
 <canvas id="tube" hidden></canvas>
 <div id="hud">
- <div class="hudLeft"><div class="hud-panel"><span>步数</span><b id="steps">0</b></div><div class="hud-panel"><canvas id="coin" width="40" height="44"></canvas><span>收藏品：</span><b id="length"></b></div></div>
+ <div class="hudLeft"><div class="hud-panel"><span>步数</span><b id="steps">0</b></div><div class="hud-panel"><canvas id="coin" width="40" height="44"></canvas><span>收藏品：</span><b id="length"><strong id="collected"></strong><strong id="quota"></strong></b></div></div>
  <div class="hudRight"><button class="mapButton" id="mapButton"><canvas id="miniMap" width="324" height="204"></canvas><span>地图 <kbd>M</kbd></span></button><button class="square" id="pauseButton" aria-label="暂停">Ⅱ</button></div>
  <div id="touchControls"><button id="backstep" aria-label="撤回一步">↶</button><div class="dpad"><button data-dir="up">▲</button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div></div>
  <div id="idle" hidden><kbd>R</kbd> 撤回</div>
  <div id="deadCard" class="notification" hidden>再试一次 <button id="rescue">撤回 R</button></div>
  <div id="completion" class="notification" hidden>远处亮起了七彩的光。<button id="finishClose">返回探索</button></div>
+ <canvas id="prizeLayer" width="1" height="1" hidden aria-hidden="true"></canvas>
 </div>
 <div id="logo">Snake the Box</div>
 <div class="overlay" id="mapOverlay" hidden>
@@ -34,5 +35,5 @@
 <div id="dialog" class="overlay" hidden><section class="modal-box"><h2 id="dialogTitle"></h2><p id="message"></p><div class="modal-actions"><button id="ok">确定</button><button id="cancel">取消</button></div></section></div>
 <div class="crt"></div><div id="toast" role="status" hidden></div><div id="curtain"></div>
 <div id="credits" hidden><div id="roll"></div><button id="skip">返回</button></div>
-<script src="art.js"></script><script src="audio.js?v=solstice5"></script><script src="world-data.js?v=solstice5"></script><script src="engine.js?v=solstice5"></script><script src="details.js?v=solstice5"></script><script src="credits.js"></script><script src="display.js?v=solstice5"></script><script src="languages.js?v=solstice5"></script><script src="world.js?v=solstice5"></script>
+<script src="art.js"></script><script src="audio.js?v=solstice5"></script><script src="world-data.js?v=solstice5"></script><script src="engine.js?v=solstice6"></script><script src="details.js?v=solstice5"></script><script src="credits.js"></script><script src="display.js?v=solstice5"></script><script src="languages.js?v=solstice5"></script><script src="world.js?v=solstice6"></script>
 </body></html>
