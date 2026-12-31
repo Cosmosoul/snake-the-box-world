@@ -1,6 +1,6 @@
 /* Rooms share one lattice. Edges are solid except for authored paired seams. */
 (function(root){
-function makeWorld(classicIntro=false){
+function makeWorld(classicIntro=false,legacy=false){
 const floor=[],walls=[],terrain={},objects={},circuits={},wires=[],rooms={},links=[];
 const key=(x,y)=>x+','+y, id=(x,y)=>key(Math.floor(x/7),Math.floor(y/7));
 let r;
@@ -177,7 +177,8 @@ endRoom(0,-21,'N','partition','wide','33~3 23+r 53! 63=2','Split one distal piec
 endRoom(0,-22,'N','vanish','wide','23*g 33~2 32@44 32+g 44+g 53! 63=1','Add one link to the remnant before cutting again.');
 endRoom(0,-23,'N','lockstitch','wide','13*w 22*b 24*r 33~2 32@44 32+r 44+r 23+b 53! 63=1','Hold both mouths and the source at once.');
 endRoom(0,-24,'N','lastLight','wide','13*w 22*r 24*b 32~2 34@42 34+g 42+g 33:g 23+r 53! 63=1','Cut, color and couple. Both products must remain.');
-endRoom(-5,2,'B','turnback','turn','13*w 23*b 33*r 31=4','Build the last body before crossing the seam.');
+if(legacy)endRoom(-5,2,'B','turnback','turn','13*w 23*b 33*r 31=4','Build the last body before crossing the seam.');
+else endRoom(-4,3,'T','turnback','turn','13*w 23*b 33*r 31=4','Carry the final chain north.');
 endRoom(-4,2,'E','release','wide','24@42 24+r 42+r 53! 63=3','Separate the tip without losing the rest.');
 endRoom(-3,2,'E','forge','wide','32~2','Make the final cargo out of the remaining blue segment.');
 endRoom(-2,2,'E','relay','wide','32:o 43+o 53!','Change the returning segment to amber to release the starting alcove.');
@@ -226,7 +227,7 @@ for(const b of bands)for(let n=0;n<b.length;n++)b[n]=mapRoom(b[n]);
 function link(x,y,a,b){
  const l=rooms[key(x,y)],h=rooms[key(a,b)],dx=a-x,dy=b-y;
  if(Math.abs(dx)+Math.abs(dy)!==1)throw Error('edge');
- for(const [u,s] of [[l,1],[h,-1]])u.ports.push({x:u.x+3+3*dx*s,y:u.y+3+3*dy*s+(y===-3&&dx===1||y===2&&x===-1?1:0),dx:dx*s,dy:dy*s});
+ for(const [u,s] of [[l,1],[h,-1]])u.ports.push({x:u.x+3+3*dx*s,y:u.y+3+3*dy*s+(y===-3&&x===0&&dx===1||y===2&&x===-1?1:0),dx:dx*s,dy:dy*s});
  links.push([key(x,y),key(a,b)]);
 }
 for(let y=2;y>-4;y--)link(0,y,0,y-1);
@@ -238,7 +239,8 @@ for(const s of [-1,1]){
 link(0,-2,-1,-2);link(0,-3,1,-3);
 for(let i=-2;i<2;i++)link(...fold(i,-19),...fold(i+1,-19));
 for(let y=-19;y>-22;y--)link(...fold(0,y),...fold(0,y-1));
-for(let x=-5;x<0;x++)link(x,2,x+1,2);
+for(let x=legacy?-5:-4;x<0;x++)link(x,2,x+1,2);
+if(!legacy)link(-4,3,-4,2);
 for(const keys of bands){
  for(let j=0;j<10;j++)link(...keys[j].split(',').map(Number),...keys[j+1].split(',').map(Number));
  link(...keys[0].split(',').map(Number),...keys[11].split(',').map(Number));
@@ -292,18 +294,159 @@ build(-5,0,'D','lockstitch','ledge','13*w 22*b 24*r 33~2 32@44 32+r 44+r 23+b 31
 build(-6,0,'W','fuse','#####/#####/...../#####/#####','23r 33%','Spend a box to absorb a bomb.');
 build(-7,0,'W','sacrifice','#####/#..##/...../#..##/#####','13*w 23*g 32*r 43% 53=3','Part of your body pays for the gap.');
 build(-8,0,'W','ember','hall','33~2 23+g 53! 63=1','Retain the second segment after the sacrifice.');
-build(-9,0,'W','reflection','...../#####/...../#####/#####','51+w 53!','The other head follows the same input.');addShadow(5,1);
+build(-9,0,'W','reflection','...../#####/...../#####/#####','51+p 53!','The other head follows the same input.');addShadow(5,1);
 build(-10,0,'W','offsetEcho','...../##.##/...../..#../#####','21+g 31g 53!','Let a wall arrest the shadow before aligning the push.');addShadow(1,1);
+const atlases={},mouths={},ranges=[[],[]];
+// A room has a stable address for its contents and a moving physical position
+// for stepping across a seam. Every world box names a particular real room.
+function atlas(x,y,name,parts,payload,modules){
+ const host=key(x,y);
+ build(x,y,'H',name,'...../...../...../...../.....',payload+' 53!', 'Connect the room mouths to change where a step leads.');
+ const a=atlases[name]={host,ids:[host],squares:[],lips:[]};
+ for(let i=1;i<=5;i++)for(let j=1;j<=5;j++)a.squares.push(at(i,j));
+ const add=(rid,sides,index)=>{
+  r.atlas=name;r.module=index;
+  for(const side of sides){
+   const [dx,dy]=({n:[0,-1],s:[0,1],w:[-1,0],e:[1,0]})[side];
+   const p={x:r.x+3+3*dx,y:r.y+3+3*dy,dx,dy,dynamic:true},k=key(p.x,p.y);
+   r.ports.push(p);mouths[k]={rid,group:name,dx,dy};a.lips.push(k)
+  }
+ };
+ add(host,'ns',0);
+ for(let [j,[sides,shape,spec]] of modules.entries()){
+  const i=j+1,v=Object.keys(atlases).length*4+i,rid=key(40,v);
+  build(40,v,'H',name+'Wing'+i,shape,spec,'Movable room');
+  add(rid,sides,i);a.ids.push(rid);
+  (circuits[name]??=[]).push(...(circuits[r.name]||[]));delete circuits[r.name]
+ }
+ r=rooms[host];
+ for(const [i,[u,v]] of parts.entries()){
+  box(u,v,['white','blue','orange'][i]);objects[at(u,v)].world={atlas:name,room:a.ids[i],index:i}
+ }
+ worlds.push(at(5,3))
+}
+const plans=[
+[
+ {"x":-12,"y":0,"shape":"...../#...#/...../..#../....#","spec":"53*w 43*g 54*b 23~2 13+g 15+b 63=1 31=1 30!","sh":null},
+ {"x":-12,"y":-1,"shape":"#..##/#..../..#../...#./.#...","spec":"22r 45@15 45+o 34+b 21+r 36=1 31=1 30!","sh":{"head":[5,2],"tail":[[5,3],[5,4]],"colors":["orange","blue"]}},
+ {"x":-12,"y":-2,"shape":"...../...../#.#../...../#...#","spec":"35*w 23*o 22*b 44~2 25@43 14+b 54+o 36=1 31=1 30!","sh":null},
+ {"x":-12,"y":-3,"shape":"#..../...../..##./##.../.....","spec":"44:o 34+o 23+b 36=1 31=1 30!","sh":{"head":[4,1],"tail":[[4,2],[3,2]],"colors":["red","blue"]}},
+ {"x":-12,"y":-4,"shape":"....#/..#../...../.#.../.....","spec":"35*w 34*b 54*o 31*r 44~2 35+o 54+b 41+r 36=1 13=1 03!","sh":null},
+ {"x":-13,"y":-4,"shape":"##.../...../...../#.#../...#.","spec":"53*w 43*r 52*p 42~2 22o 51% 55+o 44+p 63=1 13=1 03!","sh":null},
+ {"x":-14,"y":-4,"shape":"...../#..../...../.#.../.....","spec":"44b 34p 15@55 44+p 42+b 63=1 35=1 36!","sh":null},
+ {"x":-14,"y":-3,"shape":"....#/....#/.##../..#../..#.#","spec":"31*w 41*b 13*o 22~2 54@11 43:g 45+g 15+o 30=1 53=1 63!","sh":null},
+ {"x":-13,"y":-3,"shape":".#..#/....#/....#/...../##...","spec":"13*w 23*p 34*r 44*b 43~2 32@55 33% 11+b 33+r 03=1 35=1 36!","sh":null},
+ {"x":-13,"y":-2,"shape":"...../...../..##./...../#.##.","spec":"31*w 32*b 42*r 21*o 23~2 24@52 22:g 11+o 14+g 55+r 30=1 13=1 03!","sh":null},
+ {"x":-14,"y":-2,"shape":"#..../..##./#..../...../.....","spec":"23r 24p 33:g 52+g 15+r 63=1 35=1 36!","sh":null},
+ {"x":-14,"y":-1,"shape":".#.##/....#/...../....#/...##","spec":"31*w 32*o 22*r 34~2 13@35 11+o 12+r 30=1 53=1 63!","sh":null},
+ {"x":-13,"y":-1,"shape":"...../..##./...../#...#/...##","spec":"24r 43p 34g 52@25 15+r 33+p 52+g 03=1 35=1 36!","sh":null},
+ {"x":-13,"y":0,"shape":"...../...../##.#./##.../##.#.","spec":"31*w 32*p 42*b 33*g 22~2 51+g 33+b 55+p 30=1 35=1 36!","sh":null},
+ {"x":-13,"y":1,"shape":"...../.#.../..#../...../.#...","spec":"31*w 32*g 45*b 13*p 24*o 43~2 44+g 14+b 45+p 35+o 30=1 53=1 63!","sh":null},
+ {"x":-12,"y":1,"shape":".#..#/...../...#./..#../.....","spec":"13*w 23*g 25*p 24~2 32o 55@52 32+p 33+o 52+g 03=1 53=1 63!","sh":null}
+],
+[
+ {"x":-5,"y":2,"shape":"...##/...##/...../#...#/##.##","spec":"31*w 23*o 11*g 24*r 34~2 33:b 23+o 43+r 53+b 30=1 13=1 03!","sh":null},
+ {"x":-6,"y":2,"shape":"..#../..##./...../###../##...","spec":"43r 55+g 52+r 35+p 63=1 13=1 03!","sh":{"head":[2,3],"tail":[[2,2],[2,1]],"colors":["green","purple"]}},
+ {"x":-7,"y":2,"shape":".#.../...#./.#.../....#/...##","spec":"53*w 43*r 25*b 22~2 41@11 32:g 32+b 31+g 63=1 13=1 03!","sh":null},
+ {"x":-8,"y":2,"shape":"###../...../..#../..#.#/..#..","spec":"53*w 22*b 52*r 15*p 32~2 14@55 53+r 42+p 41+b 63=1 13=1 03!","sh":null},
+ {"x":-9,"y":2,"shape":"....#/.#..#/...../####./###..","spec":"33@41 53+p 11+r 63=1 13=1 03!","sh":{"head":[2,1],"tail":[[1,1],[1,2]],"colors":["red","purple"]}},
+ {"x":-10,"y":2,"shape":"...#./...../.##../#...#/....#","spec":"53*w 43*g 11*p 12*o 35*b 34~2 52+g 51+o 24+p 15+b 63=1 13=1 03!","sh":null},
+ {"x":-11,"y":2,"shape":"#..../###../...../.#..#/...##","spec":"53*w 43*b 34*o 23~2 42r 51@15 31+o 21+r 13+b 63=1 35=1 36!","sh":null},
+ {"x":-11,"y":3,"shape":"#..##/...../.#.#./##.#./.....","spec":"33g 53@13 33+b 34+o 15+g 30=1 35=1 36!","sh":{"head":[4,5],"tail":[[5,5],[5,4]],"colors":["orange","blue"]}},
+ {"x":-11,"y":4,"shape":".#.#./...#./...../.#..#/.....","spec":"31*w 32*b 43*g 45*o 22~2 32+g 12+b 35+o 30=1 53=1 63!","sh":null},
+ {"x":-10,"y":4,"shape":"#.#../...../...#./...../#.##.","spec":"13*w 23*o 14*b 44~2 33g 52% 34+o 55+g 03=1 53=1 63!","sh":null},
+ {"x":-9,"y":4,"shape":"#..##/..###/...#./#..../#..#.","spec":"13*w 23*g 44*p 35*r 33~2 54@31 21+r 22+p 31+g 03=1 53=1 63!","sh":null},
+ {"x":-8,"y":4,"shape":".##.#/..#../...../.##.#/.....","spec":"43b 12+o 33+p 41+b 03=1 53=1 63!","sh":{"head":[3,5],"tail":[[2,5],[1,5]],"colors":["purple","orange"]}},
+ {"x":-7,"y":4,"shape":"..#../#..../...#./...../#..#.","spec":"13*w 54*p 34*r 41*o 44*b 33~2 14+r 25+b 21+o 53+p 03=1 35=1 36!","sh":null},
+ {"x":-7,"y":5,"shape":"...../...../..##./....#/.....","spec":"31*w 24*p 14*r 12*o 22~2 42@35 32:b 32+b 23+r 15+o 30=1 13=1 03!","sh":null},
+ {"x":-8,"y":5,"shape":"...../..#../...../..##./...#.","spec":"53*w 43*o 11*b 23~2 21@24 35+o 33+b 63=1 13=1 03!","sh":null},
+ {"x":-9,"y":5,"shape":"###.#/#..../.#.../...#./.....","spec":"53*w 43*o 15*r 25*p 33~2 32g 55+r 54+o 32+p 22+g 63=1 13=1 03!","sh":null},
+ {"x":-10,"y":5,"shape":"...../...#./..#../..#.#/..#..","spec":"44@51 43:o 44+g 43+o 63=1 13=1 03!","sh":{"head":[3,2],"tail":[[2,2],[1,2]],"colors":["green","purple"]}},
+ {"x":-11,"y":5,"shape":"..###/...../..#../..#.#/.....","spec":"53*w 21*g 52*p 32~2 15@45 24:r 55+r 15+p 63=1 35=1 36!","sh":null},
+ {"x":-11,"y":6,"shape":"...../...../...#./...#./..##.","spec":"31*w 32*b 11*r 14*g 22~2 55@13 52% 32+b 55+g 30=1 53=1 63!","sh":null},
+ {"x":-10,"y":6,"shape":".#.../.#.#./..##./...../..#..","spec":"24b 14% 11+g 15+p 03=1 53=1 63!","sh":{"head":[3,4],"tail":[[4,4],[5,4]],"colors":["green","purple"]}},
+ {"x":-9,"y":6,"shape":"...../...../..#../...##/#.###","spec":"13*w 23*g 21*o 32~2 24:r 25+r 41+o 03=1 53=1 63!","sh":null},
+ {"x":-8,"y":6,"shape":"...#./.#.../..#../#..../.....","spec":"13*w 23*b 55*r 11*g 32~2 21@44 15+b 21+r 42+g 03=1 53=1 63!","sh":null},
+ {"x":-7,"y":6,"shape":"..#../#.#../..#../..#../....#","spec":"35@21 22:b 15+b 24+o 03=1 53=1 63!","sh":{"head":[5,2],"tail":[[4,2],[4,3]],"colors":["orange","red"]}},
+ {"x":-6,"y":6,"shape":".###./.##../...../...##/.....","spec":"13*w 15*p 35*r 43~2 24o 25@55 12+r 33+p 45+o 03=1 53=1 63!","sh":null},
+ {"x":-5,"y":6,"shape":"...../....#/..#../...#./###..","spec":"13*w 23*p 41*g 14*b 22*r 24~2 45@21 11+g 14+r 23+b 43+p 03=1 53=1 63!","sh":null},
+ {"x":-4,"y":6,"shape":"...../..#../...#./##.#./#...#","spec":"22p 23+b 51+p 03=1 53=1 63!","sh":{"head":[3,1],"tail":[[4,1],[5,1]],"colors":["blue","red"]}},
+ {"x":-3,"y":6,"shape":".#.../...../...../..#../#..#.","spec":"13*w 43*g 52*p 12*r 23~2 22:b 33+r 54+b 55+g 03=1 53=1 63!","sh":null},
+ {"x":-2,"y":6,"shape":"#...#/#..../....#/..#.#/.....","spec":"13*w 23*r 42*b 32~2 45@52 15+b 55+r 03=1 31=1 30!","sh":null},
+ {"x":-2,"y":5,"shape":"##..#/...../.##../...#./#..#.","spec":"34@13 43:o 43+o 12+g 36=1 31=1 30!","sh":{"head":[4,1],"tail":[[4,2],[5,2]],"colors":["green","blue"]}},
+ {"x":-2,"y":4,"shape":"##.../###.#/#.#../...../.....","spec":"35*w 54*g 45*r 55*p 42~2 44o 34+g 23+p 43+r 53+o 36=1 31=1 30!","sh":null},
+ {"x":-2,"y":3,"shape":"...../..##./..#.#/#..../.....","spec":"35*w 34*r 12*p 54*g 22*o 44~2 15+p 34+o 41+g 51+r 36=1 13=1 03!","sh":null},
+ {"x":-3,"y":3,"shape":"....#/.##../...../....#/.#...","spec":"53*w 13*p 42*o 44~2 24+o 15+p 63=1 35=1 36!","sh":null},
+ {"x":-3,"y":4,"shape":"#..##/...##/.#.../...#./....#","spec":"43o 45@14 12+g 53+o 14+b 30=1 35=1 36!","sh":{"head":[1,5],"tail":[[2,5],[2,4]],"colors":["blue","green"]}},
+ {"x":-3,"y":5,"shape":".#.../...../..#../#..../..#..","spec":"31*w 32*o 44*g 34*b 43~2 23p 31+o 51+b 25+p 55+g 30=1 13=1 03!","sh":null},
+ {"x":-4,"y":5,"shape":".#.../....#/...../.#.../.#...","spec":"53*w 43*p 42*g 33~2 22r 54@15 55+g 35+p 11+r 63=1 31=1 30!","sh":null},
+ {"x":-4,"y":4,"shape":"#..##/...../..#../...#./.....","spec":"35*w 34*g 54*o 23~2 53@22 42:p 15+g 12+p 36=1 13=1 03!","sh":null},
+ {"x":-5,"y":4,"shape":"#..../...../#..../....#/#..##","spec":"43g 33o 34r 21@25 52+o 44+g 42+r 63=1 35=1 36!","sh":null},
+ {"x":-5,"y":5,"shape":"#..../.#.../...../..#.#/....#","spec":"31*w 32*r 45*p 44*b 42~2 33:o 12+o 43+r 15+p 30=1 13=1 03!","sh":null},
+ {"x":-6,"y":5,"shape":".#.##/...../.#.../...#./.....","spec":"53*w 43*b 25*r 24*p 33~2 32g 52+g 25+b 11+r 15+p 63=1 31=1 30!","sh":null},
+ {"x":-6,"y":4,"shape":"...##/....#/...##/.#.../.....","spec":"35*w 34*b 45*p 25*g 44~2 55% 15+b 55+g 36=1 31=1 30!","sh":null},
+ {"x":-6,"y":3,"shape":".##../....#/.#.../....#/#....","spec":"35*w 34*p 13*o 22*r 33~2 45@24 43% 14+o 11+r 36=1 53=1 63!","sh":null},
+ {"x":-5,"y":3,"special":true}
+]
+];
+if(!legacy){
+ for(let i=0;i<2;i++)for(const [j,{x,y,shape,spec,sh,special}] of plans[i].entries()){
+  ranges[i].push(key(x,y));if(special)continue;
+  build(x,y,'H',(i?'umbra':'prismArc')+(j+1),shape,spec,'');
+  if(sh)addShadow(...sh.head,sh.tail,sh.colors);
+  for(const match of spec.matchAll(/([0-6])([0-6])[=!]/g)){
+   const u=+match[1],v=+match[2];
+   if(u===0||v===0||u===6||v===6)terrain[at(u,v)].grate=true
+  }
+ }
+}
+if(legacy){
 build(-11,0,'F','borrowSkin','ledge','22+r 31!','Push a segment out of the shadow.');addShadow(3,3,[[4,3],[4,4]],['red','blue']);
 build(-11,1,'B','align','turn','','A room touches its neighbour when their miniatures touch.');loom(2,3,4,3,6,3,1,0);
 build(-10,1,'E','cartographer','ring','','Move the room containing you instead of its neighbour.');loom(2,3,4,2,6,3,1,0);
 build(-9,1,'E','parallax','#####/..#../..#../..#../#####','22@44 14@42b','Pass the room itself through a pair.');loom(2,3,5,3,6,3,1,0);
-build(-8,1,'E','twinsAtlas','...../#####/...../...../#####','51+w 53!','The shadow must maintain the northern contact while the atlas is aligned.');addShadow(1,1);loom(2,4,4,4,6,3,1,0);
+build(-8,1,'E','twinsAtlas','...../#####/...../...../#####','51+p 53!','The shadow must maintain the northern contact while the atlas is aligned.');addShadow(1,1);loom(2,4,4,4,6,3,1,0);
+
+}else{
+ build(-11,0,'F','borrowSkin','ledge','22+r 53!','Push a segment out of the shadow.');addShadow(3,3,[[4,3],[4,4]],['red','blue']);
+ // The first new seam is south of the player. Its plate is in the blue room.
+ atlas(-11,1,'align',[[2,2],[2,4]],'',[
+  ['n','##.##/#...#/#...#/#####/#####','32r 33+r']
+ ]);
+ // Reach both isolated halves of the same room from opposite directions.
+ atlas(-10,1,'cartographer',[[3,3],[3,2]],'',[
+  ['ns','#...#/#...#/#####/#...#/#...#','32g 22+g 34r 44+r']
+ ]);
+ atlas(-9,1,'parallax',[[2,3],[4,3]],'44@24 34r',[
+  ['n','##.##/##.##/#####/#####/#####','31+r']
+ ]);
+ atlas(-8,1,'twinsAtlas',[[2,4],[2,2],[4,1]],'',[
+  ['ns','##.##/#...#/...../#...#/##.##','33r'],
+  ['s','#####/#####/##.##/#...#/##.##','34+r']
+ ]);
+ atlas(-5,3,'orrery',[[2,4],[2,2],[4,2]],'',[
+  ['se','#####/#...#/...../...../#...#','35*w 23*g 22~2'],
+  ['nw','##.../##.#./.####/##.##/...##','31r 32+r 13+g 25=1 34+p']
+ ]);
+}
+
+if(!legacy){
+ const wing=atlases.orrery.ids[2];
+ r=rooms[wing];addShadow(1,5);
+}
 build(-7,1,'E','hunger','tiny','13*w 23*b 33*r 32*p 42*g 63=6','Grow before the split.');
 build(-6,1,'E','excision','wide','33~2 23+b 22+r 53! 63=1','Build a pair from a living chain.');
 build(-5,1,'F2','lastLight','ledge','13*w 22*r 24*b 32~2 34@42 34+g 42+g 33:g 23+r 31! 30=1','Cut, tint and couple.');
 const extension=['-5,-1','-5,0','-6,0','-7,0','-8,0','-9,0','-10,0','-11,0','-11,1','-10,1','-9,1','-8,1','-7,1','-6,1','-5,1','-5,2'];
+if(!legacy){
+ extension.splice(8,0,...ranges[0]);
+ extension.splice(-1,1,...ranges[1],'-4,3')
+}
 chain(extension);
+if(!legacy)for(const list of ranges)for(let i=0;i<list.length;i+=3){
+ const u=rooms[list[i]],p=u.ports.find(p=>!p.dynamic&&id(p.x+p.dx,p.y+p.dy)===extension[extension.indexOf(list[i])-1]);
+ saves.push(key(p.x,p.y))
+}
 
 
 
@@ -343,7 +486,7 @@ const trials=[
  ['satellite','23w 24:r 42b 22@44 22+r 44+r 32+b 53!'],
  ['fusebox','23w 32@44 42:o 32+o 44+o 43% 24r 53!'],
  ['ghost','32+r 42+p 53!'],
- ['orbit','23w 22:r 24+r 53!'],
+ ['orbit',legacy?'23w 22:r 24+r 53!':'13*w 22*b 24*r 33~2 23+r 34@42 34+o 42+o 32:o 53! 63=1'],
  ['dovetail','13*w 22*p 24*b 32@44 32+p 44+p 34~2 42+b 53! 63=1'],
  ['spectral','32+b 43+g 53!'],
  ['spindle','13*w 22*r 24*b 33~2 32@44 34:p 32+p 44+p 23+r 53! 63=1'],
@@ -362,17 +505,17 @@ for(let i=0;i<trials.length;i++){
  }else build(30,i,'N',name,['hollow','fusebox'].includes(name)?'#...#/....#/...../....#/#...#':'wide',items,'Afterlight');
  r.challenge=true;
  if(name==='ghost')addShadow(1,3,[[1,4],[1,5]],['red','purple']);
- if(name==='orbit')loom(2,2,4,3,3,0,0,-1);
+ if(name==='orbit'&&legacy)loom(2,2,4,3,3,0,0,-1);
  if(name==='spectral')addShadow(1,3,[[1,4],[1,5]],['blue','green']);
  r.ports=[{x:r.x+3,y:r.y+6,dx:0,dy:1,back:true},{x:r.x+3,y:r.y,dx:0,dy:-1,medal:true}];
  const rid=key(30,i);archives.push(rid);medalSpots[at(3,0)]=name;
- const rr=rooms[stops[i]],spot=key(rr.x+Number(gates[i][0]),rr.y+Number(gates[i][1]));
+ const rr=rooms[stops[i]],spot=!legacy&&i===9?key(-31,15):key(rr.x+Number(gates[i][0]),rr.y+Number(gates[i][1]));
  if(objects[spot]||terrain[spot])console.warn('check gate',i,spot);
  arcs[spot]=rid;
 
 }
 for(const rid of ['3,4','0,2','0,0','-3,-1','3,-1','0,-2','0,-4','0,-6','0,-9','-2,-9','-5,-9','-5,-7','-5,-4','-5,-2','-5,0','-9,0','-11,1','-7,1','-5,2','-1,2']){
- const u=rooms[rid],p=u.ports.find(p=>p.dy===1)||u.ports[0];saves.push(key(p.x,p.y))
+ const u=rooms[rid],p=u.ports.find(p=>p.dy===1&&!p.dynamic)||u.ports.find(p=>!p.dynamic);saves.push(key(p.x,p.y))
 }
 for(const [rid,x,y,color] of [['-1,0',4,2,'blue'],['-2,0',4,3,'green'],['-1,-1',2,2,'purple'],['1,-1',4,4,'blue'],['0,-1',3,4,'blue'],['2,-1',2,3,'green'],['0,-2',2,2,'orange'],['1,-3',2,2,'green']]){
  after[coord(rid,x,y)]={color,name:'reverse'+rid};
@@ -385,6 +528,10 @@ for(const cell of [
  '-2,4','-4,4','-9,5','-13,4','-2,-4','-2,-5','8,-2','3,-3','4,-6',
  '15,-6','19,-5','5,-12','8,-16','9,-16','10,-16','11,-16','12,-18','12,-19'
 ])bridges.add(cell);
+// Return bridges are additional cells. A door is never turned into ground.
+if(!legacy)for(const k of ['-31,15','-30,15','-29,15','-28,15','-27,15'])bridges.add(k);
+for(const k of ["2,15","2,14","1,-34","2,-35","-1,-61","-2,-62","-6,-61","-7,-61","-33,-56","-34,-55","-31,-50","-33,-43","-33,-36","-21,16","-22,16","-33,-16","-33,-15","-33,-14","-33,-8","-33,-7","-47,2","-48,2","-49,2","-31,-36"])bridges.add(k);
+for(const k of ['-7,4','-6,4','-5,4','-14,4','-5,-2','-5,-1','-5,0','-5,1','11,-2','11,-1','11,0','11,1','11,2','4,1','4,0','4,-1','4,-2','2,-6','2,-7','2,-8','2,-9','13,-3','14,-3','15,-3','7,-4','6,-4'])bridges.add(k);
 const total=hidden.length+archives.length+Object.keys(after).length;
 
 
@@ -432,10 +579,23 @@ const makeTrial=rid=>{
  const part=o=>Object.fromEntries(Object.entries(o).filter(([k])=>here(k)));
  return {id,rooms,body:u.body,floor:floor.filter(here),walls:masonry.filter(here),objects:part(objects),terrain:part(terrain),shadows:shadows[rid]?{[rid]:shadows[rid]}:{},circuits:{[u.name]:circuits[u.name]},start:{x:u.x+3,y:u.y+6,facing:'up'},challenge:true};
 };
-const data={hub,makeTrial,floor,walls:masonry,rooms,id,links,terrain,objects,circuits,wires,archives,arcs,total,bridges,after,start:lobby,menu,shadows,intro,extension,worlds,medalSpots,hidden,saves,exit,version:7,fold,place,bands,designs,finale};
+// Unseen side rooms and bypassed branches must not disappear from the postgame atlas.
+for(const k of ['14,-5','4,-6','4,-7','4,-13','4,-14'])bridges.add(k);
+function pending(earned){
+ const markers=[];
+ for(const [k,rid] of Object.entries(arcs))if(!earned.has(rooms[rid].name))markers.push({k,kind:'rift'});
+ for(const [k,t] of Object.entries(after))if(!earned.has(t.name))markers.push({k,kind:'return'});
+ for(const [k,name] of Object.entries(medalSpots))if(rooms[id(...k.split(',').map(Number))].secret&&!earned.has(name))markers.push({k,kind:'medal'});
+ return markers
+}
+const milestones={"-6,3":"-5,3","-4,4":"-5,4","-5,3":"-4,3","-10,5":"-11,5","-5,5":"-6,5","-6,4":"-6,3","-4,5":"-4,4","-6,5":"-6,4","-8,6":"-7,6","-2,5":"-2,4","-5,6":"-4,6","-2,3":"-3,3","-11,5":"-11,6","-3,6":"-2,6","-6,6":"-5,6","-3,5":"-4,5","-5,4":"-5,5","-2,6":"-2,5","-8,5":"-9,5","-11,6":"-10,6","-9,4":"-8,4","-14,-3":"-13,-3","-10,6":"-9,6","-7,6":"-6,6","-11,3":"-11,4","-10,1":"-9,1","-10,4":"-9,4","-10,2":"-11,2","-11,2":"-11,3","-13,-2":"-14,-2","-3,3":"-3,4","-5,2":"-6,2","-7,4":"-7,5","-2,4":"-2,3","-7,5":"-8,5","-9,6":"-8,6"};
+const data={milestones,pending,legacy,atlases,mouths,ranges,hub,makeTrial,floor,walls:masonry,rooms,id,links,terrain,objects,circuits,wires,archives,arcs,total,bridges,after,start:lobby,menu,shadows,intro,extension,worlds,medalSpots,hidden,saves,exit,version:7,fold,place,bands,designs,finale};
 return Object.assign(data,{classicIntro,makeWorld});
 }
 const data=makeWorld();
 if(typeof module!=='undefined')module.exports=data;else root.SNAKE_WORLD=data;
 })(globalThis);
+
+
+
 

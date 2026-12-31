@@ -43,6 +43,12 @@ const AUDIO = {
     const t=this.ctx.currentTime;
     if(this.lastFx===name&&t-this.fxTime<(name==='bump'?.32:.075))return;
     this.fxTime=t;this.lastFx=name;
+    if(name==='firework'){
+      this.noise(t,.19,180,.21,this.sfxGain);
+      this.noise(t+.03,.35,1950,.055,this.sfxGain);
+      for(let i=1;i<5;i++)this.noise(t+.055*i,.068,2900+i*520,.026,this.sfxGain);
+      return
+    }
     const specs={
       walk:[125,62,.055,.045],push:[150,52,.122,.12],glass:[1240,890,.13,.058],bump:[83,57,.07,.025],
       portal:[310,790,.24,.07],world:[90,255,.26,.1],bean:[530,857,.105,.089],undo:[414,207,.095,.055],

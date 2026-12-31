@@ -38,7 +38,34 @@ function rainbow(g,x,y,s,t){
   g.beginPath();g.arc(0,0,29,i*Math.PI/16,(i+1.1)*Math.PI/16);g.stroke()}
  g.rotate(-t*.003);g.fillStyle='#fff1ba';g.fillRect(-6,-6,12,12);g.restore()
 }
-function miniWorld(g,x,y,s,o,t){
+const atlasInk=['#fff2d3','#6ecbff','#ffa75d'];
+// The stamp and the navigation inset read the same persistent room.
+function roomStamp(g,game,D,r,x,y,s){
+ const a=s/7;
+ g.save();g.translate(x,y);g.scale(a,a);
+ g.fillStyle='#191220';g.fillRect(0,0,7,7);
+ for(let j=0;j<7;j++)for(let i=0;i<7;i++){
+  const k=(r.x+i)+','+(r.y+j),t=D.terrain[k],o=game.state.objects[k];
+  if(!game.floor.has(k))continue;
+  g.fillStyle='#4d4d61';g.fillRect(i,j,1.02,1.02);
+  if(t?.t==='target'){
+   g.strokeStyle=COLOR_HEX[t.color];g.lineWidth=.22;g.strokeRect(i+.1,j+.1,.8,.8)
+  }
+  if(o&&!o.world){g.fillStyle=COLOR_HEX[o.color]||'#efce74';g.fillRect(i+.11,j+.11,.78,.78)}
+  if(t?.t==='door'&&!game.open(k)){g.fillStyle='#b97342';g.fillRect(i,j,1,1)}
+  if(D.mouths[k]){
+   g.fillStyle=game.connection(k)?'#8ffbd0':atlasInk[r.module];g.fillRect(i,j,1,1);
+   if(!game.connection(k)){g.fillStyle='#201724';g.fillRect(i+.18,j+.18,.64,.64)}
+  }
+  if(k===game.state.head){g.fillStyle='#ff4550';g.fillRect(i-.24,j-.24,1.48,1.48);g.fillStyle='#fff';g.fillRect(i+.1,j+.1,.8,.8)}
+ }
+ g.restore()
+}
+function miniWorld(g,x,y,s,o,t,game,D){
+ if(o.world.atlas){
+  drawBox(g,x,y,s,o.color);
+  roomStamp(g,game,D,D.rooms[o.world.room],x+12,y+12,s-24);return
+ }
  drawBox(g,x,y,s,o.color);
  g.save();g.translate(x+16,y+16);g.fillStyle='#180f21';g.fillRect(0,0,48,48);
  const dir=o.world.index===0?1:-1,dx=o.world.dx??1,dy=o.world.dy??0;
@@ -167,5 +194,64 @@ function drawFalls(g,falls,now,r,s){
    g.restore()
   }
   g.restore()
+ }
+}
+
+// Wall detail is kept off playable objects and pressure plates.
+const provinces=[
+ null,
+ ['#6e6372','#ad9392','#423340','#ae9194'],
+ ['#47604b','#9fbb8b','#28362c','#a4b698'],
+ ['#467399','#bcdbea','#294967','#add1ec'],
+ ['#663134','#f19a63','#351924','#e89565'],
+ ['#555662','#b9a480','#252433','#a49d8b']
+];
+function province(D,r){
+ const id=D.id(r.x,r.y),x=r.x/7,y=r.y/7;
+ if(r.challenge||r.atlas||r.name==='foyer'||D.intro.includes(id))return r.atlas?5:0;
+ if(D.bands[0].includes(id))return 2;
+ if(D.bands[1].includes(id))return 3;
+ if(D.bands[2].includes(id))return 1;
+ if(D.ranges[0].includes(id))return 4;
+ const a=D.ranges[1].indexOf(id);
+ if(a>=0)return a<8?1:a<18?2:a<27?3:a<34?4:5;
+ return x<-4?4:y<0?1:0
+}
+function finishTiles(c,D,r,game,s){
+ const z=province(D,r);if(!z)return;
+ const [wall,light,shade,tint]=provinces[z];
+ for(let j=0;j<7;j++)for(let i=0;i<7;i++){
+  const x=r.x+i,y=r.y+j,k=x+','+y,h=Math.abs((x*271+y*593)%41);
+  if(game.state.post&&D.bridges.has(k))continue;
+  c.save();c.translate(x*s,y*s);
+  if(game.walls.has(k)){
+   c.globalAlpha=z===4?.3:.69;c.fillStyle=wall;c.fillRect(0,0,s,s);
+   c.globalAlpha=.64;c.fillStyle=shade;c.fillRect(0,0,s,3);c.fillRect(0,39,s,3);
+   c.fillRect(38,0,3,40);c.fillRect(0,40,3,40);
+   c.fillStyle=light;c.globalAlpha=.42;c.fillRect(3,4,s-6,2);
+   if(z===1){
+    c.fillRect(3,42,75,2);if(j===0)for(const x of [5,34,63])c.fillRect(x,7,13,8)
+   }else if(z===2){
+    for(let q=0;q<6;q++)c.fillRect(q*13,3,13,3+(h+q*q)%12)
+   }else if(z===3){
+    c.fillRect(1,1,78,6);for(let q of [8,22,59])c.fillRect(q,6,6,5+h%12);
+    c.fillStyle='#d5edff';c.fillRect(6,11,26,2)
+   }else if(z===4){
+    c.globalAlpha=.58;c.fillRect(3,40,21+h,2);c.fillRect(39,18+h%15,2,8)
+   }else{
+    c.fillStyle=shade;c.fillRect(3,3,74,7);c.fillRect(3,70,74,7);
+    c.fillStyle=light;for(let x of [6,69])for(let y of [4,71])c.fillRect(x,y,4,4);
+    if(h%3===1)for(let q=0;q<5;q++)c.fillRect(22+q*8,30,4,19)
+   }
+  }else if(game.floor.has(k)&&!D.terrain[k]&&!D.saves.includes(k)&&!D.arcs[k]&&!D.after[k]){
+   c.fillStyle=tint;c.globalAlpha=.075;c.fillRect(0,0,s,s);
+   c.globalAlpha=.13;
+   if(z===1)c.fillRect(4,5,72,2);
+   if(z===2){c.fillRect(7,64,3,6);c.fillRect(11,60,3,8)}
+   if(z===3){for(let q=0;q<4;q++)c.fillRect(6+q*4,18-q*4,5,2)}
+   if(z===4)c.fillRect(6,70,9+h%13,2);
+   if(z===5){c.fillRect(4,4,2,72);c.fillRect(74,4,2,72)}
+  }
+  c.restore()
  }
 }
