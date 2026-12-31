@@ -2,9 +2,16 @@
 (function(){
 'use strict';
 const {t}=Languages;
-const D=window.SNAKE_WORLD, {Engine,K,point,clone}=window.SnakeEngine;
+let D=window.SNAKE_WORLD;
+const {Engine,K,point,clone}=window.SnakeEngine;
 const $=q=>document.querySelector(q), canvas=$('#gameCanvas'), c=canvas.getContext('2d',{alpha:false}), mini=$('#miniMap'), big=$('#largeMap');
-const SAVE='snake-the-box-single-v7',floor=new Set(D.floor),walls=new Set(D.walls);
+const SAVE='snake-the-box-single-v7';
+let floor=new Set(D.floor),walls=new Set(D.walls);
+function useOpening(classic){
+ if(D.classicIntro===classic)return;
+ D=classic?window.SNAKE_WORLD.makeWorld(true):window.SNAKE_WORLD;
+ floor=new Set(D.floor);walls=new Set(D.walls)
+}
 let stored=null;try{const x=JSON.parse(localStorage.getItem(SAVE));if(x?.version===D.version)stored=x}catch{}
 let game=new Engine(D),world=game,pocket=null,started=true,overlay=null,showFinish=true,W=1,H=1,dpr=1,scale=1,cam={},lastTime=0,doorAnim={},camReady=false;
 const visited=new Set(),earned=new Set();
@@ -66,7 +73,7 @@ function hud(){
 }
 function save(){
  if(pocket||lobby()||game.side)return;
- const data={version:D.version,run:runID,endKnown,state:world.state,history:world.history,earned:[...earned],visited:[...visited],sample};
+ const data={version:D.version,opening:D.classicIntro?1:2,run:runID,endKnown,state:world.state,history:world.history,earned:[...earned],visited:[...visited],sample};
  try{
   let str=JSON.stringify(data);
   // Keep the entire checkpoint and trim only the oldest undo records
@@ -95,13 +102,15 @@ function fade(fn){
 function load(){
  if(!stored){dialog(t('load'),t('empty'));return}
  hideOverlay();fade(()=>{
+  // Old saves keep the exact geometry used by their undo stack.
+  useOpening(stored.opening!==2);
   pocket=null;game=world=new Engine(D,stored.state);game.history=clone(stored.history||[]);
   runID=stored.run??Date.now();endKnown=!!stored.endKnown||!!stored.state.post;sample=clone(stored.sample);visited.clear();earned.clear();for(const k of stored.visited)visited.add(k);for(const k of stored.earned)earned.add(k);
   doorAnim={};lastAction=performance.now()
  })
 }
 function title(){
- hideOverlay();pocket=null;game=world=new Engine(D);earned.clear();visited.clear();sample=blank();runID=Date.now();endKnown=false;doorAnim={};reveal();hud()
+ hideOverlay();useOpening(false);pocket=null;game=world=new Engine(D);earned.clear();visited.clear();sample=blank();runID=Date.now();endKnown=false;doorAnim={};reveal();hud()
 }
 function dialog(title,body,act=null){
  hideOverlay();overlay='dialog';confirmAction=act;$('#dialogTitle').textContent=title;$('#message').textContent=body;
@@ -178,6 +187,9 @@ function move(dir){
  for(const e of game.events)if(e.type==='crumble'){
   falls.push({...e,...point(e.at),time:t,room:current()});if(e.victim==='head')movingHead=null;if(e.victim==='box'||e.victim==='bottle')slide=null
  }
+ // Let the player see the first separation before key repeat carries them past it.
+ if(!D.classicIntro&&!game.state.post&&['shed','elbow','ribbon'].includes(r.name)&&
+    game.events.some(e=>e.type==='cut'))release();
  if(game.state.dead||game.side&&D.medalSpots[game.state.head])release();
  reveal();stepEffects();hud();return true
 }
@@ -269,7 +281,19 @@ function signalDoor(x,y,k,terr,now){
   }c.restore();
  }
 }
-function renderWorld(now,dt){
+// At the first self-push, echo the moving tile on its empty matching plate.
+// Only when the player has formed the bend, never on subsequent puzzles.
+function firstPushEcho(r,rest){
+ if(rest<850||r.name!=='elbow'||D.classicIntro||game.state.post||game.len!==4)return;
+ const {head,tail,colors}=game.state,goal=D.circuits.elbow[0];
+ if(colors[2]!=='red'||game.at(goal)||head!==K(r.x+3,r.y+2)||tail[2]!==K(r.x+3,r.y+3))return;
+ const t=((rest-850)%2100)/2100,quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(!quiet&&t>.72)return;
+ const f=quiet?1:Math.min(1,t/.47),{x,y}=point(goal);
+ c.save();c.globalAlpha=quiet?.27:Math.sin(t/.72*Math.PI)*.42;
+ drawBox(c,x*CELL,(y-(1-f)*(1-f))*CELL,CELL,'red');c.restore()
+}
+function renderWorld(now,dt,rest=0){
  const h=game.head,r=current(),x0=r.x,y0=r.y,x1=x0+6,y1=y0+6,s=CELL;
  cam.x=x0+3.5;cam.y=y0+3.5;
  c.setTransform(dpr,0,0,dpr,0,0);background(now);sky(now);
@@ -351,6 +375,7 @@ function renderWorld(now,dt){
  const wave=movingHead?Math.sin(Math.PI*Math.min(1,(now-movingHead.at)/90))*.077:0;
  const hMove=['left','right'].includes(S.facing)?wave:-wave;
  c.scale(1+hMove,1-hMove);drawBox(c,-s/2,-s/2,s,'white',{eyes:true,facing:S.facing,counter:S.cracks[S.head]&&(!S.post||r.secret)});c.restore()}
+ firstPushEcho(r,rest);
  drawFalls(c,falls,now,r,s);
  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
   const k=K(x,y),n=S.cracks[k];if(!n||S.post&&!r.secret)continue;
@@ -459,7 +484,7 @@ function tick(now){
  if(!document.hidden){
   falls=falls.filter(f=>now-f.time<540&&f.room===current());
   $('#deadCard').hidden=!game.state.dead||falls.some(f=>f.victim==='head'&&now-f.time<380);
-  renderWorld(now,dt);
+  renderWorld(now,dt,overlay?0:now-idle);
   tube.hidden=!$('#curve').checked;
   if(!tube.hidden){
    glassUI.paint(ink,dpr,now);
@@ -524,5 +549,5 @@ for(const [id,n] of [['prevLang',-1],['language',1],['nextLang',1]])$('#'+id).on
 localize();
 const glassUI=composeDisplay(tube,uiCurve);
 resize();reveal();hud();requestAnimationFrame(tick);
-window.__WORLD={get game(){return game},move,undo,pause,toggleMap,hideOverlay,data:D,visited,playtest:()=>clone(sample),get medals(){return [...earned]},get endKnown(){return endKnown}};
+window.__WORLD={get game(){return game},move,undo,pause,toggleMap,hideOverlay,get data(){return D},visited,playtest:()=>clone(sample),get medals(){return [...earned]},get endKnown(){return endKnown}};
 })();

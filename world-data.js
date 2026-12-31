@@ -1,5 +1,6 @@
 /* Rooms share one lattice. Edges are solid except for authored paired seams. */
 (function(root){
+function makeWorld(classicIntro=false){
 const floor=[],walls=[],terrain={},objects={},circuits={},wires=[],rooms={},links=[];
 const key=(x,y)=>x+','+y, id=(x,y)=>key(Math.floor(x/7),Math.floor(y/7));
 let r;
@@ -260,11 +261,24 @@ function loom(x,y,a,b,gateX,gateY,dx,dy){
 room(3,5,'##.##/...../#...#/...../##.##');r.name='foyer';
 const menu={[at(3,1)]:'start',[at(1,2)]:'howto',[at(5,2)]:'load',[at(1,4)]:'settings',[at(5,4)]:'quit'};
 const lobby={x:r.x+3,y:r.y+3,facing:'up'};
+// Keep old geometry for saved games with undo records from the original opening.
+if(classicIntro){
 build(3,4,'N','firstBite','#####/##..#/...../#####/#####','13*w 23*g 33*r 23+r 53! 63=3','The last segment is the only pushable red piece.');
 build(3,3,'C','shed','turn','23+g 33~2 31! 30=1','Free the next segment.');
 build(2,3,'W','elbow','hall','13*w 23*b 33*r 42+r 53! 63=3','Bite from the side instead of straight through.');
 build(1,3,'W','unwind','wide','13*o 23*r 33*p 43=6 63=6','Carry six tiles around the first bend.');
 build(0,3,'L','ribbon','ledge','32~2 23+o 24+r 31! 30=1','Build two keys by cutting the long body.');
+}else{
+ // A wall stops the crate exactly on its plate. Only the open side has food.
+ build(3,4,'H','firstBite','#..##/#.###/#..##/#..##/##.##','34r 33+r 31! 22*w 21*g','Push once, then grow on the way to the door.');
+ // Walking the corner demonstrates a detached green box without a timing test.
+ build(3,3,'H','shed','#####/#####/...##/##.##/##.##','34+g 33~2 13!','The bridge drops the neck. The green tail holds the exit.');
+ // One two-by-two bend. No other crate, paint, length door or cracked tile.
+ build(2,3,'H','elbow','#####/#..##/...../##.##/#####','53*w 43*b 33*r 34+r 13!','Bring the head above the red tail, then push down.');
+ build(1,3,'H','unwind','#####/#####/...../#####/#####','53*o 43*r 33*p 13=6','The lock counts the head as well as the five segments.');
+ // Mirror the previous bend. A single bite also leaves the red piece behind.
+ build(0,3,'H','ribbon','##.##/##..#/##.../##..#/#####','42+o 53+r 32! 31~2','One push lands orange and strands red on the second socket.');
+}
 rooms['0,2'].rows[4]='##.##';
 const intro=['3,5','3,4','3,3','2,3','1,3','0,3','0,2'];
 chain(intro);
@@ -419,5 +433,9 @@ const makeTrial=rid=>{
  return {id,rooms,body:u.body,floor:floor.filter(here),walls:masonry.filter(here),objects:part(objects),terrain:part(terrain),shadows:shadows[rid]?{[rid]:shadows[rid]}:{},circuits:{[u.name]:circuits[u.name]},start:{x:u.x+3,y:u.y+6,facing:'up'},challenge:true};
 };
 const data={hub,makeTrial,floor,walls:masonry,rooms,id,links,terrain,objects,circuits,wires,archives,arcs,total,bridges,after,start:lobby,menu,shadows,intro,extension,worlds,medalSpots,hidden,saves,exit,version:7,fold,place,bands,designs,finale};
+return Object.assign(data,{classicIntro,makeWorld});
+}
+const data=makeWorld();
 if(typeof module!=='undefined')module.exports=data;else root.SNAKE_WORLD=data;
 })(globalThis);
+
