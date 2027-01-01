@@ -11,8 +11,8 @@ const Cinema=(()=>{
  const colors=['#f24e51','#c68aff','#4cebaf','#67c6ff','#ff7e40','#ffce5b'];
  let script='',font='sans-serif';
  function config(s){script=s.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>!x.trim().startsWith('#')).join('\n').trim()}
- config(window.CREDITS_TEXT||"@design\nAton_sWen\n\nStarberry Studio\n士塔啤梨工作室\n\nSalamander Grand Piano\nAlexander Holm  ·  CC BY 3.0\ncreativecommons.org/licenses/by/3.0/\n\n@thanks\n@everyone\n\n@complete\n46 / 46");
- if(!window.CREDITS_TEXT&&location.protocol!=='file:')fetch('credits.txt?v=0932',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(s=>s&&config(s)).catch(()=>{});
+ config(window.CREDITS_TEXT||"@design\nAton_sWen\n\nStarberry Studio\n士塔啤梨工作室\n\nSalamander Grand Piano\nAlexander Holm  ·  CC BY 3.0\ncreativecommons.org/licenses/by/3.0/\n\n@thanks\n@everyone\n\n@complete\n100 / 100");
+ if(!window.CREDITS_TEXT&&location.protocol!=='file:')fetch('credits.txt?v=094',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(s=>s&&config(s)).catch(()=>{});
  let left=0,top=0,vw=480,vh=270;
  let g;const ink='#171423',gold='#ffcd58',cream='#fff0cd';
  function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x*2)*.5,Math.round(y*2)*.5,w,h)}
@@ -128,12 +128,16 @@ const Cinema=(()=>{
  }
  // World space is measured in rooms. Keep the live room and the atlas on
  // the same camera, including when the final medal is inside a rift.
- function journey(D,anchor){
+ function journey(D,anchor,game){
   const zones=['#dc543d','#ae77ed','#3bc091','#5aafff','#fd7529','#de9b41'];
   const cells=[],xs=[],ys=[],stone=new Set(D.walls),paths=new Set(D.floor);
-  for(const [id,r] of Object.entries(D.rooms)){
-   if(r.module||r.challenge||id===D.hub)continue;
-   const x=r.x/7,y=r.y/7;
+  const positions=game.positions(),map=[[D.core,0,0]];
+  D.islands.forEach(({base,other,route},i)=>{
+   const x=positions[i].x*7,y=positions[i].y*7;
+   for(const r of [base,other,...route])map.push([r,x+r.offset[0],y+r.offset[1]]);
+  });
+  for(const [r,x,y] of map){
+   const id=r.id;
    xs.push(x);ys.push(y);
    const pixels=[],ground=[];
    for(let j=0;j<7;j++)for(let i=0;i<7;i++){
@@ -144,8 +148,8 @@ const Cinema=(()=>{
    cells.push({x,y,pixels,ground,c:zones[D.zones[id]]||zones[0],a:hash(cells.length)*3})
   }
   const lo=Math.min(...xs),hi=Math.max(...xs),up=Math.min(...ys),down=Math.max(...ys);
-  const points=D.pending(new Set()).map(({k})=>k.split(',').map(x=>Math.floor(Number(x)/7)));
-  return {cells,points,origin:[anchor.x/7,anchor.y/7],cx:(lo+hi)/2,cy:(up+down)/2,w:hi-lo+1,h:down-up+1}
+  const points=Array.from({length:game.count},(_,i)=>map[1+(i*37)%(map.length-1)].slice(1));
+  return {cells,points,origin:[0,0],cx:(lo+hi)/2,cy:(up+down)/2,w:hi-lo+1,h:down-up+1}
  }
  function lift(t,live){
   const {cells,points,origin,cx,cy,w,h}=live.map;
@@ -222,7 +226,7 @@ const Cinema=(()=>{
   });
   if(t>2.25&&t<8.9){
    for(let i=0;i<points.length;i++){
-    const [mx,my]=points[i],u=ease((t-2.25-i*.035)/.47),rise=ease((t-3.6-i*.03)/1.7);
+    const [mx,my]=points[i],u=ease((t-2.25-i*.017)/.47),rise=ease((t-3.6-i*.014)/1.7);
     if(!u)continue;
     const p=i*T/points.length+t*.51,d=106+S(t*2+i)*3,merge=ease((t-5.84-i*.028)/1.48);
     const xx=mix(ax+(mx-ox)*step,240+C(p)*d,rise),yy=mix(ay+(my-oy)*step,135+S(p)*d,rise);
@@ -244,7 +248,7 @@ const Cinema=(()=>{
     tile(240+(3-j)*21*v+C(a)*180*(1-v),83+(1-v)*(S(a)*112+49),20*v,j?colors[j-1]:cream,!j)
    }
    alpha(f,()=>{type('SNAKE THE BOX',240,119+(1-f)*13,3.5,'#713553');type('SNAKE THE BOX',240,116+(1-f)*13,3.5,cream)});
-   alpha(ease((t-7.85)/.65),()=>{text('46  /  46',173,23,gold);shine(169,172,3);shine(311,172,3);text(translate('complete'),201,12,cream)});
+   alpha(ease((t-7.85)/.65),()=>{text((live?.count??0)+'  /  100',173,23,gold);shine(169,172,3);shine(311,172,3);text(live?.truth?translate('complete'):Ouroboros.title(Languages.code),201,12,cream)});
    const close=ease((t-12.85)/2.15);
    for(let j=0;j<54;j++){
     const width=clamp(close*1.46-Math.abs(j-27)*.016)*(vw/2+2),y=top+j*vh/54;
@@ -252,7 +256,7 @@ const Cinema=(()=>{
    }
   }
   if(t>=15){
-   const groups=script.split(/\n\s*\n/),slot=44/groups.length,n=Math.min(groups.length-1,Math.floor((t-15)/slot)),u=clamp((t-15)/slot-n);
+   const groups=script.replace(/@complete\n[^\n]*/, (live?.truth?'@complete':Ouroboros.title(Languages.code))+'\n'+live.count+' / 100').split(/\n\s*\n/),slot=44/groups.length,n=Math.min(groups.length-1,Math.floor((t-15)/slot)),u=clamp((t-15)/slot-n);
    const lines=groups[n].split('\n'),key=lines[0];
    alpha(1-ease((t-15)/2),()=>backdrop('#05050d'));
    const show=ease(u*5)*ease((1-u)*5);
@@ -279,8 +283,8 @@ const Cinema=(()=>{
      }
      tile(240,85,14,cream,true)
     }else if(key==='@complete'){
-     for(let j=0;j<46;j++){
-      const a=T*j/46+t*.26,d=97+S(2*t+j)*2;
+     for(let j=0;j<live.count;j++){
+      const a=T*j/live.count+t*.26,d=97+S(2*t+j)*2;
       shine(240+C(a)*d,135+S(a)*d,1.2,j%3?gold:cream)
      }
      sprite(star,240,94,4);shine(237,90,3+S(t*3),cream)

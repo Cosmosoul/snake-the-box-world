@@ -135,7 +135,7 @@ class Engine{
     }
    }
   }
-  if(sh&&!sh.dead&&!s.dead&&!s.post&&this.room(s.head)===id){
+  if(sh&&!sh.dead&&!s.dead&&!s.post&&this.room(s.head)===id&&(!room?.trial||this.head.x-room.x>=7&&p.x-room.x>=7&&this.head.y-room.y<=6&&p.y-room.y<=6)){
    this.other=s;
    this.state={...sh,objects:s.objects,cracks:s.cracks,shadows:s.shadows};
    this.recompute();this.stepActor(dir);
@@ -145,13 +145,13 @@ class Engine{
   }
   s.steps++;this.recompute();
   for(const [name] of this.feeds)if(this.active[name]&&!was[name])this.event('relay',this.data.circuits[name][0],{id:name});
-  if(!s.dead&&!s.post&&s.head===this.data.exit&&(!this.data.circuits.home||this.active.home)){s.won=true;s.post=true;this.recompute();this.event('win',s.head)}
+  if(!this.data.worldPieces&&!s.dead&&!s.post&&s.head===this.data.exit&&(!this.data.circuits.home||this.active.home)){s.won=true;s.post=true;this.recompute();this.event('win',s.head)}
   this.log=null;this.history.push(log||this.inverse(before,s));if(this.history.length>18000)this.history.shift();
   return true
  }
  stepActor(dir){
   const s=this.state,delta=dxy[dir];if(!delta||s.dead||s.won)return false;const [dx,dy]=delta,p=point(s.head),to=this.neighbor(s.head,dx,dy),ahead=this.neighbor(to,dx,dy),e=this.at(to),o=s.objects[to];
-  if(this.other&&this.room(to)!==this.room(s.head))return false;
+  if(this.other&&(this.data.terrain[to]?.grate||this.room(to)!==this.room(s.head)))return false;
   if(e?.type==='partner')return false;
   const push=e&&['box','body','segment','bottle'].includes(e.type);
   // An object already occupying a shutter may be pushed OUT even if the

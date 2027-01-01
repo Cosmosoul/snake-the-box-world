@@ -13,7 +13,7 @@ creativecommons.org/licenses/by/3.0/
 @everyone
 
 @complete
-46 / 46
+100 / 100
 
 # Samples adapted with EQ, pitch adjustment and reverb.
 # https://github.com/Tonejs/audio/tree/master/salamander

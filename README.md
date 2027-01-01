@@ -1,20 +1,31 @@
-# Snack the Box — Rooms
+# Snake the Box · 蛇箱 v0.9.4
 
-[Play on GitHub Pages](https://cosmosoul.github.io/snake-the-box-world/)
+打开 index.html 即可游玩。也可以在仓库根目录运行 `python -m http.server 8000`，访问 http://localhost:8000/ 。浏览器首次播放声音可能需要一次按键或点击。
 
-Each of the 21 rooms fits inside seven by seven tiles including masonry. The camera holds on the current room until the head crosses an edge arrow. Neighbours share physical coordinates. Pushing a box over a threshold moves the same object into the next room, and the tail may span a seam. The two flanks can be explored in either order. The map shows visited rooms only.
+方向键或 WASD 移动，R 回撤，M 打开地图，Q 和 E 调整地图缩放，Esc 暂停。保留手柄和触控操作。长按 Q 可跳过片尾。
 
-Move with arrow keys or WASD. Z or Space undoes a move, including a room crossing. R rewinds to the last entry into the current room. M opens the map. Escape opens settings and reset. A new save slot preserves the old edition separately.
+新地图使用独立的本地存档 snake-the-box-ouroboros-094。旧版进度不会迁移或被覆盖。更换浏览器、访问地址或离线文件路径可能导致读不到原存档。
 
-## Design notes (spoilers)
+## 开发说明（含剧透）
 
-The first box stops against stone. The second needs a change of pushing side. The central shutter shows two inputs before the player chooses a wing. The west wing introduces pigment, then a pair traversed on foot, then a box crossing a pair. In the east the first bite demonstrates length. The next door requires turning to put a body segment on a socket. A brittle floor then demonstrates losing a segment before the puzzle asks the player to make a movable box that way. The northern arm combines these ideas with transport across a room boundary.
+- rooms.js 保存谜题布局。world-data.js 将内部地形、机关、接缝和朝向编译为格子与房间。常规房间 7×7，中央试炼 12×12。
+- engine.js 处理单步移动、推挤、断尾、影子蛇、传送和机关。voyage.js 处理四印、试炼、地图推箱、区域连接、宝箱和结局。区域有固定的存档坐标。实际出入口由四个世界箱的相邻位置和接口朝向决定。
+- 四区各 20 间。每五间一轮，第四间过关时燃放烟花。重构后的四个区域各有 15 间主谜题，先点亮区域线路，再连接对应的宝箱支路。每扇宝箱支路需要相邻两色的信号。四个宝箱各含 20 枚永恒之石。
+- 普通结局后选择继续探索。每个区域的首个接驳房会开放五条隐藏路线。每条补齐一枚，合计 100 枚。再次回到中心触发真结局。
+- relics.js 绘制机关和地图反转。world.js 处理交互、镜头、地图与存档。cinema.js 负责片头片尾，credits.txt 配置署名。epilogue.js 保存《最后的衔尾蛇》中文原文和英文译文。其他语言的界面沿用现有翻译，故事使用英文。
+- 钢琴采样致谢及授权见 credits.txt。字体许可见 fonts/LICENSE。
 
-## Tests
+## 回归检查
 
-Serve this directory as a static site or open index.html. Run with Node:
+使用 Node.js 运行 `node tests/v094.cjs`。测试读取 tests/v094-routes.json，使用游戏引擎执行房间解法，现场搜索枢纽、地图推箱及区域连接路线。测试文件不由游戏加载。
 
-    node tests/test_topology.cjs
-    node tests/test_continuous.cjs
+| 区段 | 通过验证的步数 |
+| --- | --- |
+| 四个初始区域，含跨过入口的第一步 | 502、491、496、470 |
+| 中央试炼，从抵达入口到踩中返回门 | 52、48、49、52 |
+| 地图推箱 | 19 |
+| 从起点到普通结局 | 3,927 |
+| 从起点到全收集真结局 | 4,821 |
 
-The two recorded solutions cover all 22 connections, both wing orders, save restoration, and complete undo. These are regression checks, not estimates of human play time or proof against every softlock.
+测试还检查机关事件、接缝双向性、地图朝向、回撤、进度序列化恢复、试炼和隐藏房的中途退出。数字为一条可复现路线的移动次数，未证明全局最短或解法唯一。旧版本测试针对旧世界布局。
+

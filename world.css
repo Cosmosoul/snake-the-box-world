@@ -334,3 +334,9 @@ body.page-frame:after{content:"";position:fixed;inset:0;z-index:1250;pointer-eve
  #pauseOverlay .modal-actions button{flex-basis:100px}
 }
 @media(max-width:500px){#pauseOverlay .choice{grid-template-columns:36% minmax(0,1fr)}#pauseOverlay .choice button,#pauseOverlay .choice{font-size:15px}#globe{width:16px;height:16px}}
+
+body.folding .mapWindow header{display:none}
+body.folding .mapWindow{width:min(92vw,100vh);height:min(92vh,100vw);padding:5px;pointer-events:none}
+body.folding #mapOverlay{pointer-events:none}
+body.folding #touchControls{z-index:30}
+@media(pointer:coarse){body.folding .mapWindow{height:min(72vh,95vw)}}
