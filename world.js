@@ -72,8 +72,8 @@ function hud(){
  $('#deadCard').hidden=!game.state.dead||falls.some(f=>f.victim==='head');$('#completion').hidden=!game.state.won;
  renderMini()
 }
-function save(quiet=false,entry=false){
- if(pocket||lobby()&&!entry)return false;
+function save(quiet=false,entry=false,final=false){
+ if(pocket&&!final||lobby()&&!entry)return false;
  const data={version:D.version,edition:D.remix?4:D.legacy?1:D.expanded?3:2,opening:D.classicIntro?1:2,run:runID,endKnown,state:world.state,history:world.history,earned:[...earned],visited:[...visited],sample};
  try{
   let str=JSON.stringify(data);
@@ -121,7 +121,7 @@ function dialog(title,body,act=null){
  $('#cancel').hidden=!act;$('#dialog').hidden=false;$('#ok').focus({preventScroll:true})
 }
 function pause(){
- if(pocket&&flights.length)return;
+ if((pocket||earned.size===D.total)&&flights.length)return;
  if(busy)return;if(overlay){hideOverlay();return}measure();release();overlay='pause';AUDIO.ambience('menu');
  paintSettings();
  $('#pauseTitle').textContent=lobby()?t('settings'):t('pause');$('#restore').hidden=lobby();$('#restore').disabled=!stored;
@@ -137,16 +137,18 @@ function menu(kind){
 }
 function credits(){
  sample.all={ms:sample.ms,steps:world.state.steps};hideOverlay();
- save(true);clearTimeout(notice);$('#toast').hidden=true;startFilm('end')
+ clearTimeout(notice);$('#toast').hidden=true;
+ // Save the durable world at the portal, while the trial stays live for the camera.
+ save(true,false,true);startFilm('end')
 }
 function leaveTrial(){
  if(!pocket)return;
  pulse(game.state.head,'#ffc573');
- fade(()=>{pocket=null;game=world;hideOverlay();pulse(game.state.head,'#8ce8ff','out');AUDIO.fx('portal');if(earned.size===D.total)credits()})
+ fade(()=>{pocket=null;game=world;hideOverlay();pulse(game.state.head,'#8ce8ff','out');AUDIO.fx('portal')})
 }
 function collect(name,k,done){
  if(earned.has(name))return;
- earned.add(name);flyMedal(k,done)
+ earned.add(name);if(earned.size===D.total)release();flyMedal(k,done)
 }
 function stepEffects(){
  const k=game.state.head,cmd=D.menu[k],prize=D.medalSpots[k];
@@ -163,14 +165,14 @@ function stepEffects(){
  if(game.state.post){
   for(const [q,t] of Object.entries(D.after))if(game.state.objects[q]?.o==='box'&&game.state.objects[q].color===t.color)collect(t.name,q);
   const id=D.arcs[k];
-  if(id&&!earned.has(D.rooms[id].name)){
+  if(earned.size<D.total&&id&&!earned.has(D.rooms[id].name)){
    pulse(k,'#84efff');fade(()=>{game=new Engine(D.makeTrial(id));pulse(game.state.head,'#dca5ff','out');pocket={id,start:K(game.data.start.x,game.data.start.y)};AUDIO.fx('portal')});return
   }
  }
  if(D.saves.includes(k))save()
 }
 function move(dir,confirmed=false){
- if(movie||overlay||busy||pocket&&flights.length||game.state.dead||game.state.won)return false;
+ if(movie||overlay||busy||(pocket||earned.size===D.total)&&flights.length||game.state.dead||game.state.won)return false;
  const prev=game.head,r=current(),delta=SnakeEngine.dxy[dir],ahead=game.neighbor(game.state.head,...delta);
  if(lobby()&&D.menu[ahead]==='start'&&stored&&stored.run!==runID&&!confirmed){
   release();AUDIO.fx('menu');
@@ -230,7 +232,7 @@ function move(dir,confirmed=false){
  reveal();stepEffects();hud();return true
 }
 function undo(){
- release();if(overlay||busy||pocket&&flights.length||lobby()||game.state.won)return;
+ release();if(overlay||busy||(pocket||earned.size===D.total)&&flights.length||lobby()||game.state.won)return;
  measure('undo');idle=performance.now();
  const u=game.history.at(-1);if(!u||game.state.post&&!u.post||(!pocket&&D.id(point(u.head).x,point(u.head).y)===D.hub))return;
  if(game.undo()){sparks=[];morph=null;travel=null;falls=[];movingHead=slide=null;particles=[];effects=[];AUDIO.fx('undo');reveal();hud()}
@@ -444,10 +446,10 @@ function medalsInFlight(now){
   if(v<.68){g.shadowColor='#ffbd31';g.shadowBlur=9*dpr*(1-v);g.strokeText(digit.textContent,0,px*.03)}
   g.fillStyle=v<.68?'#ffe688':'#141b41';g.fillText(digit.textContent,0,px*.03);g.restore()
  }
- for(const q of finished){flights.splice(flights.indexOf(q),1);q.done?.()}
+ for(const q of finished){flights.splice(flights.indexOf(q),1);if(earned.size!==D.total)q.done?.()}
  if(!flights.length){
   clearPrize();
-  if(earned.size===D.total&&!pocket&&!busy)credits()
+  if(earned.size===D.total&&!movie)credits()
  }
 }
 const noise=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
@@ -883,7 +885,7 @@ function drawMap(cv,large){
 function renderMini(){drawMap(mini,false)}
 function renderBig(){const r=big.getBoundingClientRect();if(!r.width)return;big.width=Math.round(r.width*dpr);big.height=Math.round(r.height*dpr);drawMap(big,true)}
 function toggleMap(){
- if(lobby()||pocket||busy)return;
+ if(lobby()||pocket||busy||earned.size===D.total&&flights.length)return;
  if(overlay==='map'){hideOverlay();return}
  if(overlay)return;
  measure();release();overlay='map';AUDIO.ambience('map');$('#mapOverlay').hidden=false;
@@ -1113,16 +1115,57 @@ window.addEventListener('gamepadconnected',e=>{pad=e.gamepad;joyIndex=pad.index;
 window.addEventListener('gamepaddisconnected',e=>{if(e.gamepad.index===joyIndex){releasePad();pad=null;joyIndex=-1;padHints(false)}});
 let movie=null,skipSince=null;
 const filmScreen=$('#film'),filmInk=filmScreen.getContext('2d');
+function finalStage(){
+ const scene=current();
+ // A trial is drawn in its own coordinates but pulls back into its portal.
+ const host=pocket?D.rooms[D.id(world.head.x,world.head.y)]:scene;
+ const anchor=host.module?D.rooms[D.atlases[host.atlas].host]:host;
+ const live={
+  map:Cinema.journey(D,anchor),still:reduced(),now:performance.now(),
+  board(){
+   const s=CELL*scale;
+   const x=Math.round(W/2-(scene.x+3.5)*s)+(scene.x+3.5)*s;
+   const y=Math.round(boardCenter-(scene.y+3.5)*s)+(scene.y+3.5)*s;
+   return {w:W,x,y,side:s*7,dx:(game.head.x-scene.x-3)*s,dy:(game.head.y-scene.y-3)*s}
+  },
+  sky(){background(live.now);sky(live.now);if(typeof fireworks==='function')fireworks(live.now)},
+  room(){paintRoom(scene,0,0,live.now,0)}
+ };
+ return live
+}
+function drawFinale(m,s,now){
+ m.live.now=now;
+ if(s<=.12)renderWorld(now,0);
+ else Cinema.draw(c,'end',s,canvas.width,canvas.height,Languages.t,m.live);
+ const k=Math.min(1,Math.max(0,(s-.16)/.86)),opacity=1-k*k*(3-2*k);
+ if($('#curve').checked){
+  if(opacity>0)glassUI.paint(ink,dpr,now);
+  if(opacity<1){
+   ink.save();ink.resetTransform();
+   if(opacity===0)ink.clearRect(0,0,layer.width,layer.height);
+   else{ink.globalCompositeOperation='destination-in';ink.fillStyle='rgba(0,0,0,'+opacity+')';ink.fillRect(0,0,layer.width,layer.height)}
+   ink.restore()
+  }
+  warp(Save.data.bend??1.08,uiCurve(),Save.data.scan??.62)
+ }else $('#hud').style.opacity=String(opacity);
+ $('#skip').hidden=s<14.95&&skipSince===null&&!(now<m.revealUntil)
+}
 function startFilm(mode){
  release();skipSince=null;movie={mode,start:performance.now(),sound:false,beat:-1};
  filmScreen.hidden=false;
  AUDIO.init();
- if(mode==='end'){AUDIO.stopCelebration();for(const key of ['motion','action'])AUDIO.cancel(key,.15);overlay='credits';$('#skip').hidden=false}
+ if(mode==='end'){
+  movie.live=finalStage();filmScreen.style.opacity='0';$('#idle').hidden=true;
+  AUDIO.stopCelebration();for(const key of ['motion','action'])AUDIO.cancel(key,.15);overlay='credits';$('#skip').hidden=true}
 }
 function stopFilm(){
  const end=movie?.mode==='end';
  movie=null;skipSince=null;filmScreen.hidden=true;$('#skip').hidden=true;AUDIO.finishFilm();
- if(end)title()
+ if(end){
+  filmScreen.style.opacity='';$('#hud').style.opacity='';
+  title();renderWorld(performance.now(),0);
+  if($('#curve').checked){glassUI.paint(ink,dpr,performance.now());warp(Save.data.bend??1.08,uiCurve(),Save.data.scan??.62)}
+ }
 }
 function project(now){
  const m=movie,end=m.mode==='end',s=Math.max(0,(now-m.start)/1000);
@@ -1131,9 +1174,11 @@ function project(now){
  if(end&&s>=4.82&&s<12.32){
   const beat=Math.floor((s-4.82)/.594);if(m.beat!==beat){buzz('firework');m.beat=beat}
  }
+ if(!end){
  if(filmScreen.width!==canvas.width||filmScreen.height!==canvas.height){filmScreen.width=canvas.width;filmScreen.height=canvas.height}
  Cinema.draw(filmInk,m.mode,s,filmScreen.width,filmScreen.height);
- if(end){
+ }else{
+  drawFinale(m,s,now);
   $('#skip').textContent=label(1)+'  '+(padUI?buttons()[1]:'Q')+'   '+label(4);
   $('#skip').style.setProperty('--held',Math.max(0,skipSince===null?0:(now-skipSince)/8.5)+'%')
  }
@@ -1141,7 +1186,9 @@ function project(now){
 filmScreen.onpointerdown=()=>{
  const unlock=movie?.mode==='intro'&&!movie.sound&&AUDIO.ctx?.state==='suspended';
  wake();
- if(unlock)movie.start=performance.now();else if(movie?.mode==='intro')stopFilm()
+ if(unlock)movie.start=performance.now();
+ else if(movie?.mode==='intro')stopFilm();
+ else if(movie?.mode==='end'){movie.revealUntil=performance.now()+3200;$('#skip').hidden=false}
 };
 $('#skip').onpointerdown=e=>{e.preventDefault();$('#skip').setPointerCapture(e.pointerId);skipSince=performance.now()};
 $('#skip').onpointercancel=$('#skip').onlostpointercapture=$('#skip').onpointerup=()=>skipSince=null;
@@ -1262,7 +1309,7 @@ for(const b of document.querySelectorAll('[data-dir]')){
 for(const [id,set] of [['music','setMusicVol'],['sound','setSfxVol']])$('#'+id).oninput=()=>{AUDIO[set](Number($('#'+id).value)/100);track($('#'+id));$('#'+id+'Value').textContent=$('#'+id).value+'%'};
 function localize(){
  document.documentElement.lang=Languages.code;
- document.title=(Languages.code.startsWith('zh')?'Snake the Box · 蛇箱':'Snake the Box')+'  v0.9.4.0';
+ document.title=(Languages.code.startsWith('zh')?'Snake the Box · 蛇箱':'Snake the Box')+'  v0.9.3.2';
  canvas.setAttribute('aria-label',document.title);
  for(const [selector,k] of Object.entries({'.hud-panel:first-child span':'steps','.hud-panel:nth-child(2) span':'medals','#finishClose':'explore','.mapWindow h2':'atlas','#locate':'locate','#resumeButton':'resume','#restore':'restore','#titleButton':'title','#ok':'ok','#cancel':'cancel','#skip':'close','#language':'name'}))$(selector).textContent=t(k);
  for(const [sel,key] of [['#pauseButton','pause'],['#backstep','undo'],['#mapButton','map']])$(sel).setAttribute('aria-label',t(key));

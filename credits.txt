@@ -1,21 +1,13 @@
-# UTF-8 · 空行分组。以 @ 开头的独立行按游戏语言显示，其他行原样显示。
-Snake the Box
-Starberry Studio
-
+# UTF-8 · 空行换页，@ 引用游戏内多语言文本。请保留钢琴采样授权。
 @design
 Aton_sWen
 
-Robert Schumann
-Kinderszenen, Op. 15 No. 1
-Von fremden Ländern und Menschen
+Starberry Studio
+士塔啤梨工作室
 
 Salamander Grand Piano
 Alexander Holm  ·  CC BY 3.0
 creativecommons.org/licenses/by/3.0/
-
-Fireworks 11
-DRAGON-STUDIO
-Pixabay
 
 @thanks
 @everyone
@@ -23,14 +15,6 @@ Pixabay
 @complete
 46 / 46
 
-Starberry Studio
-士塔啤梨工作室
-# Score: Leichte Stücke (1900), public domain, typeset by Ying-Chun Liu.
-# https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=354
-# Piano samples: Salamander Grand Piano, Alexander Holm.
+# Samples adapted with EQ, pitch adjustment and reverb.
 # https://github.com/Tonejs/audio/tree/master/salamander
 # https://creativecommons.org/licenses/by/3.0/
-# Pitched, filtered and mixed with reverb. Phrasing and repeats adapted to the film.
-# Fireworks 11 / DRAGON-STUDIO, edited for timing and mixed with EQ.
-# https://pixabay.com/sound-effects/fireworks-11-419030/
-# https://pixabay.com/service/license-summary/
