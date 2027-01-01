@@ -56,15 +56,14 @@ function makeWorld(){
    r.pair=tag
   }
  }
- const lobby=make(0,14,'foyer',0)
+ const lobby=make(0,1,'foyer',0)
  slab(lobby,'##.##/...../#...#/...../##.##')
  for(const [i,j,cmd] of [[3,1,'start'],[1,2,'howto'],[5,2,'load'],[1,4,'settings'],[5,4,'quit']])menu[pos(lobby,i,j)]=cmd
  const start={x:lobby.x+3,y:lobby.y+3,facing:'up'}
  const hub=make(0,0,'seal',1)
  slab(hub,'...../...../...../...../.....')
  const center=pos(hub,3,3),arrival=pos(hub,3,5)
- const lobbyExit=lip(lobby,3)
- way[lobbyExit]=arrival
+
  saves.push(arrival)
  const color=['red','blue','purple','orange'],theme=[0,3,1,5]
  function board(r,spec,dir,out){
@@ -74,31 +73,70 @@ function makeWorld(){
   terrain[r.entry]={t:'door',n:1,grate:true}
   puzzle(r,spec,xy,bend,r.name,r.end)
  }
- function chain(deck,z,baseX,baseY,rot,tag,offset=0){
-  const seq=[]
-  for(let i=0;i<deck.length;i++){
-   const idx=i+offset,j=Math.floor(idx/5),a=(j%2?5-idx%5:idx%5+1)
-   const [x,y]=turn(a,-j,rot),r=make(baseX+x,baseY+y,tag+i,theme[z])
-   r.zone=z;r.rank=i%5;r.seq=idx;r.act=tag[0]
-   const enter=(rot+(idx%5===0&&idx?3:j%2?2:0))%4
-   const out=(rot+(idx%5===4&&idx!==19?3:j%2?2:0))%4
-   const yaw=tag[0]==='I'?(z+2)%4:0
-   board(r,deck[i],(enter+yaw)%4,(out+yaw)%4)
-   const checks={'Z0.1':[2,3,4],'Z0.8':[1,5,4],'Z1.8':[2,5,3],'Z2.8':[4,4,3]}
-   if(checks[r.name]){
-    const [x,y,n]=checks[r.name];terrain[pos(r,x,y)]={t:'door',n}
-   }
-   const last=seq.at(-1)
-   if(last&&!(r.act==="I"&&i===5)){connect(last.end,r.entry);if(last.rank===3)milestones[last.id]=r.id}
-   if(i%5===0||i%5===3)saves.push(r.entry)
-   seq.push(r)
-  }
-  return seq
+ const crossroads=[],roads=[],runes={},locks={},posts=[],arches=[],districts=[]
+ function square(x,y,z,name){
+  const r=make(x,y,name,theme[z]);r.zone=z;r.act='Z';r.cross=true
+  slab(r,'#...#/...../...../...../#...#')
+  r.entry=pos(r,3,3);roads.push(r);return r
+ }
+ const link=(a,b,d)=>connect(lip(a,d),lip(b,(d+2)%4))
+ for(let z=0;z<4;z++){
+  const d=(z+3)%4,xy=(a,b)=>turn(a,b,d)
+  const gate=lip(hub,d);entrances[gate]=z
+  const r=z===2?lobby:square(...xy(1,0),z,'spoke'+z)
+  if(r===lobby){r.zone=z;r.act='Z';r.cross=true;r.entry=pos(r,3,3);roads.push(r);slab(r,'#...#/...../...../...../#...#')}
+  r.spoke=true;crossroads.push(r);connect(gate,lip(r,(d+2)%4))
+  arches.push(square(...xy(1,-1),z,'arch'+z))
  }
  for(let z=0;z<4;z++){
-  const dir=(z+3)%4,side=lip(hub,dir),track=chain(deck.zones[z],z,0,0,dir,'Z'+z+'.')
-  sections.push(track);connect(side,track[0].entry);entrances[side]=z
-  terms[track.at(-1).end]={type:'seal',z}
+  const d=(z+3)%4,xy=(a,b)=>turn(a,b,d)
+  link(crossroads[z],arches[z],(d+3)%4)
+  link(arches[z],crossroads[(z+3)%4],(d+2)%4)
+  const ring=[],track=[],groups=[]
+  for(let i=0;i<9;i++){
+   const x=i%3,y=i/3|0,r=square(...xy(7+x,y-1),z,'court'+z+'.'+i)
+   r.court=i;ring.push(r)
+   if(x)link(ring[i-1],r,d)
+   if(y)link(ring[i-3],r,(d+1)%4)
+  }
+  terms[ring[4].entry]={type:'seal',z}
+  const runs=[[crossroads[z],ring[3],0,0],[ring[6],ring[8],1,0],[ring[8],ring[2],0,3],[ring[2],ring[0],3,2]]
+  for(const [branch,[start,stop,normal,across]] of runs.entries()){
+   const side=(normal+d)%4,depth=3-Number(branch===[2,3,1,2][z])
+   const edges=branch?[...Array(depth).fill(side),(across+d)%4,(across+d)%4,...Array(depth).fill((side+2)%4)]:Array(6).fill(d)
+   const from=lip(start,side),lane=[]
+   let x=start.x/7,y=start.y/7,k=from
+   for(let j=0;j<edges.length-1;j++){
+    const dir=edges[j],out=edges[j+1],i=track.length
+    x+=vec[dir][0];y+=vec[dir][1]
+    const r=make(x,y,'Z'+z+'.'+i,theme[z])
+    r.zone=z;r.act='Z';r.branch=branch;r.rank=j===edges.length-3||edges.length>8&&j===3?3:0
+    board(r,deck.zones[z][i],dir,out)
+    if(r.name==='Z0.1')terrain[pos(r,2,3)]={t:'door',n:4}
+    if(j===0||r.rank===3)saves.push(r.entry)
+    if(lane.at(-1)?.rank===3)milestones[lane.at(-1).id]=r.id
+    connect(k,r.entry);k=r.end;lane.push(r);track.push(r)
+   }
+   const end=lip(stop,(edges.at(-1)+2)%4),bit=z*4+branch
+   connect(k,end);runes[k]=bit
+   locks[from]={bit,mode:'start'};locks[end]={bit,mode:'end'}
+   groups.push({lane,from,end,bit})
+  }
+  const home=[],back=(d+2)%4,exit=lip(ring[0],back),mouth=lip(arches[z],d)
+  locks[exit]={mode:'home',z};locks[mouth]={mode:'end',bit:z*4}
+  let previous=exit
+  for(let j=0;j<5;j++){
+   const r=make(...xy(6-j,-1),'H'+z+'.'+j,theme[z])
+   Object.assign(r,{zone:z,act:'Z',home:true,rank:j===3?3:0})
+   board(r,deck.home[z][j],back,back)
+   connect(previous,r.entry);previous=r.end
+   if(j===0||j===3)saves.push(r.entry)
+   if(j===4)milestones[home[3].id]=r.id
+   home.push(r)
+  }
+  connect(previous,mouth)
+  sections.push(track);districts.push({ring,groups,home,exit,mouth})
+  saves.push(ring[3].entry)
   const [a,b]=turn(-2,-2,z),door=pos(hub,3+a,3+b)
   gates[door]=z
   const r=make(12+z*3,12,'trial'+z,theme[z],12)
@@ -129,39 +167,66 @@ function makeWorld(){
   const [dx,dy]=turn(-1,-1,z),home=pos(core,3+dx,3+dy)
   worldPieces[home]={o:'box',color:color[z],world:{island:z}}
   const k=lip(core,z);docks[k]={z:-1,d:z}
-  const route=chain(deck.isles[z],z,31,z*6,0,'I'+z+'.')
-  const base=make(30,z*6,'mooring'+z,theme[z]),other=make(38,z*6,'crown'+z,theme[z])
+  const route=[]
+  const base=make(30,z*6,'mooring'+z,theme[z]),other=make(40,z*6,'crown'+z,theme[z])
   const one=(z+2)%4,two=(one+3)%4
   for(const [dock,d,group] of [[base,one,0],[other,two,1]]){
    dock.zone=z;dock.dock=group;dock.act='I';slab(dock,'...../...../...../...../.....')
    const mouth=lip(dock,(d+2)%4);docks[mouth]={z,d:(d+2)%4,group}
-   const gate=lip(dock,d),first=route[group?5:0];dock.gate=gate
-   connect(gate,first.entry);saves.push(pos(dock,3,3))
+   const gate=lip(dock,d);dock.gate=gate;saves.push(pos(dock,3,3))
+   const steps=group?[3,3,3,0,0,1,1,1,2,2]:[0,0,1,2,2,3]
+   let prev=gate,x=group?4:0,y=0
+   for(let j=0;j<steps.length-1;j++){
+    x+=vec[steps[j]][0];y+=vec[steps[j]][1]
+    const i=route.length,r=make(32+x,6*z+y,'I'+z+'.'+i,theme[z])
+    Object.assign(r,{zone:z,rank:[1,3,6,7,11,12].includes(i)?3:0,act:'I',offset:turn(x-3,y+1,one)})
+    board(r,deck.isles[z][i],(one+steps[j])%4,(one+steps[j+1])%4)
+    connect(prev,r.entry);prev=r.end;route.push(r)
+    if(j===0||r.rank===3)saves.push(r.entry)
+    if(route[i-1]?.rank===3&&j)milestones[route[i-1].id]=r.id
+   }
+   const back=lip(dock,(one+steps.at(-1)+2)%4)
+   dock.back=back;locks[back]={mode:'end',island:z,group};connect(prev,back)
   }
-  // A second seam lets neighbouring districts supply one another.
-  const extra=lip(base,(one+3)%4);docks[extra]={z,d:(one+3)%4,group:0}
-  terms[route[4].end]={type:'feed',z}
-  terms[route.at(-1).end]={type:'chest',z}
-  // Both the minimap and the credits camera use this same district transform.
-  base.offset=turn(-2.5,1.5,one)
-  other.offset=turn(2.5,.5,one)
-  route.forEach((u,j)=>u.offset=turn(u.x/7-33.5,u.y/7-z*6+1.5-(j>=5?1:0),one))
-  islands.push({base,other,route,one,two})
-  const pins=[[1,1],[5,1],[1,5],[5,5],[3,2]]
+  const gallery=[base]
   for(let n=0;n<5;n++){
-   const number=z*5+n,r=make(60+n,6*z,'star'+number,theme[z])
+   const hall=square(45+n,6*z,z,'promenade'+z+'.'+n)
+   slab(hall,'...../...../...../...../.....')
+   hall.act='I';hall.walk=true;hall.offset=turn(Math.min(n,3)-3,Number(n===4),one)
+   link(gallery.at(-1),hall,n===4?(one+1)%4:n?one:two)
+   gallery.push(hall)
+  }
+  link(gallery.at(-1),other,one);gallery.push(other)
+  for(const [u,d] of [[base,two],[other,(one+2)%4]]){
+   locks[pos(u,3+vec[d][0]*3,3+vec[d][1]*3)]={mode:'after'}
+  }
+  terms[route[2].end]={type:'feed',z}
+  terms[route[11].end]={type:'chest',z}
+  base.offset=turn(-3,1,one)
+  other.offset=turn(1,1,one)
+  islands.push({base,other,route,one,two,gallery})
+  const pins=[[0,1,1],[1,5,1],[1,1,5],[2,4,2],[3,2,1],[3,4,5],[4,2,4],[5,1,1],[5,5,5],[6,5,2]]
+  for(const [n,[h,x,y]] of pins.entries()){
+   const number=z*10+n,r=make(60+n,6*z,'star'+number,theme[z])
    r.zone=z;r.star=number;r.secret=true;r.act='I'
    board(r,deck.hidden[number],0,0)
-   r.portal=pos(base,...pins[n]);secrets.push(r)
-   terms[r.end]={type:'gem',z,number}
+   const host=gallery[h]
+   r.portal=pos(host,x,y);(host.rifts??=[]).push(r)
+   secrets.push(r);terms[r.end]={type:'gem',z,number}
   }
+
  }
  for(const r of Object.values(rooms))for(let x=0;x<r.size;x++)for(let y=0;y<r.size;y++){
   const k=pos(r,x,y)
   if(!floor.has(k))walls.push(k)
  }
- return {rooms,terrain,objects,circuits,shadows,zones,wires,links,saves,menu,start,floor:[...floor],walls,id,milestones,hub:lobby.id,center,arrival,axis,core,seal:hub,worldPieces,sections,trials,secrets,islands,gates,terms,entrances,docks,seams,way,color,
- total:100,version:94,exit:axis,arcs:{},after:{},medalSpots:{},mouths:{},atlases:{},bridges:new Set(),expanded:true,remix:true,pending:()=>secrets.map(r=>({k:r.portal})),makeWorld}
+ // A map step is exactly one existing chamber, even in the folded world.
+ const site=r=>40+r.x/7+9*r.y/7
+ const atlas={cells:{},boxes:sections.map(row=>site(row[0])),goals:arches.map(site),finish:site(hub)}
+ for(const r of Object.values(rooms))if(r===hub||r.act==='Z'&&Math.max(Math.abs(r.x),Math.abs(r.y))<=21)atlas.cells[site(r)]=r.id
+ atlas.board=Array.from({length:9},(_,y)=>Array.from({length:9},(_,x)=>atlas.cells[y*9+x]?'.':' ').join(''))
+ return {atlas,rooms,terrain,objects,circuits,shadows,zones,wires,links,saves,menu,start,floor:[...floor],walls,id,milestones,hub:lobby.id,center,arrival,axis,core,seal:hub,worldPieces,sections,trials,secrets,islands,gates,terms,entrances,docks,seams,way,color,
+ total:100,version:941,districts,roads,runes,locks,crossroads,arches,exit:axis,arcs:{},after:{},medalSpots:{},mouths:{},atlases:{},bridges:new Set(),expanded:true,remix:true,pending:()=>secrets.map(r=>({k:r.portal})),makeWorld}
 }
 const data=makeWorld()
 if(typeof module==='object')module.exports=data

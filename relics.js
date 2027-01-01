@@ -13,36 +13,74 @@ const Relics=(()=>{
   rect(g,-1,-10,2,20,col);rect(g,-10,-1,20,2,col)
   rect(g,-3,-5,6,10,col);rect(g,-5,-3,10,6,col);rect(g,-2,-2,4,4,'#fffbe0');g.restore()
  }
- function seal(g,q,t){
+ function jewel(g,x,y,c,lit,size=1){
+  g.save();g.translate(x,y);g.scale(size,size)
+  for(const [w,col] of [[16,dark],[13,lit?'#fff3b3':'#9c6743'],[10,dark],[7,lit?c:'#403349']]){
+   for(let j=-w;j<w;j+=2)rect(g,-w+Math.abs(j),j,2*(w-Math.abs(j)),2,col)
+  }
+  if(lit){rect(g,-4,-4,5,5,'#fff4bd');rect(g,0,-7,2,3,'white')}
+  else rect(g,-2,-2,4,4,c)
+  g.restore()
+ }
+ function seal(g,q,t,flash){
+  if(flash&&flash.f<.485)q={...q,seals:q.seals&~(1<<flash.i)}
   const open=q.seals===15
   for(let i=0;i<4;i++){
-   g.save();g.rotate(i*Math.PI/2)
-   const lit=has(q.seals,i),path=[[-32,-32],[-88,-32],[-88,-123],[-160,-123],[-160,-151]]
-   for(let j=1;j<=4;j++){
-    let [x,y]=path[j],[u,v]=path[j-1]
-    const end=lit?[x,y]:[x+(u-x)*.28,y+(v-y)*.28]
-    trace(g,[[u,v],end],dark,9);trace(g,[[u,v],end],lit?colors[i]:'#83645b',4)
-    if(!lit)rect(g,end[0]-3,end[1]-3,6,6,colors[i])
+   g.save();g.rotate(i*Math.PI/2);g.lineJoin='miter'
+   const lit=has(q.seals,i),col=colors[i],path=[[-38,-38],[-91,-38],[-91,-91],[-136,-91],[-136,-136],[-160,-136],[-160,-160]]
+   trace(g,path,'#21192b',13);trace(g,path,'#674052',7)
+   for(let j=1;j<path.length;j++){
+    const a=path[j-1],b=path[j]
+    const f=lit?1:j%2?.52:.72
+    const end=b.map((v,l)=>Math.round(a[l]+f*(v-a[l])))
+    trace(g,[a,end],lit?col:'#bc875e',4)
+    if(!lit)rect(g,end[0]-3,end[1]-3,6,6,col)
+   }
+   if(lit){
+    let p=(t*.003+i)%6,j=Math.floor(p),a=path[j],b=path[j+1]
+    star(g,a[0]+(b[0]-a[0])*(p-j),a[1]+(b[1]-a[1])*(p-j),6,col)
    }
    if(open&&!has(q.links,i))rainbow(g,-200,-200,80,t)
-   else if(lit)star(g,-160,-160,15,colors[i])
    else{
-    rect(g,-178,-178,36,36,dark);rect(g,-173,-173,26,26,colors[i]);rect(g,-169,-169,18,18,'#271e32')
-    for(let j=0;j<=i;j++)rect(g,-162+(j-i/2)*7,-164,4,8,gold)
+    jewel(g,-160,-160,col,lit,1.83)
+    if(!lit)for(let j=0;j<=i;j++)rect(g,-163+9*(j-i/2),-127,6,5,col)
    }
    g.restore()
   }
-  if(open){star(g,0,0,29+Math.sin(t*.003)*3);return}
-  for(const [w,col] of [[20,dark],[11,'#916142'],[6,'#ffe4a2']])trace(g,[[-22,-16],[-22,-41],[-14,-50],[14,-50],[22,-41],[22,-16]],col,w)
-  rect(g,-46,-25,92,70,dark);rect(g,-40,-20,80,60,'#ab7138')
-  for(let i=0;i<4;i++){
-   const x=[-37,2,2,-37][i],y=i<2?-17:12,lit=has(q.seals,i)
-   rect(g,x,y,35,25,lit?colors[i]:'#503435')
-   rect(g,x,y,35,4,lit?'#fff4b0':colors[i])
-   rect(g,x+4,y+8,5,5,colors[i])
+  if(open){star(g,0,0,26+Math.sin(t*.003)*3);return}
+  // Layered brass, ivory and enamel on a four-pixel grid.
+  const shackle=[[-25,-8],[-25,-36],[-21,-36],[-21,-42],[-15,-42],[-15,-47],[15,-47],[15,-42],[21,-42],[21,-36],[25,-36],[25,-8]]
+  for(const [w,col] of [[24,'#180f24'],[16,'#99512d'],[11,'#f5ac47'],[5,'#fff1ac']])trace(g,shackle,col,w)
+  function plate(w,y,h,b,c){
+   rect(g,-w+b,y,2*(w-b),h,c);rect(g,-w,y+b,2*w,h-b*2,c)
   }
-  rect(g,-11,-4,22,17,dark);rect(g,-6,8,12,16,dark)
+  plate(49,-21,69,9,'#170f24');plate(44,-17,60,6,'#904329')
+  plate(44,-17,53,6,'#ffcf62');plate(39,-12,45,5,'#d78132')
+  rect(g,-37,-16,74,5,'#fff3b3');rect(g,-39,29,78,4,'#ed9d3d')
+  for(let i=0;i<4;i++){
+   const x=i===0||i===3?-32:32,y=i<2?-6:23
+   if(!has(q.seals,i))jewel(g,x,y,colors[i],false,.85)
+   else{
+    rect(g,x-9,y-8,18,17,dark);rect(g,x-6,y-5,12,10,'#492534')
+    trace(g,[[x-7,y+5],[x,y-2],[x+3,y+2],[x+10,y-9]],colors[i],2)
+   }
+
+  }
+  jewel(g,0,9,gold,true,1.48)
+  rect(g,-7,2,14,11,dark);rect(g,-4,-1,8,23,dark);rect(g,-6,18,12,5,dark)
+  rect(g,-25,-16,12,4,'#fffbee');star(g,25,-16,5+4*Math.sin(t*.004))
  }
+ function portalMark(g,x,y,r,t){
+  g.save();g.translate(x,y);g.rotate(t*.001)
+  g.beginPath();g.arc(0,0,r*1.25,0,7);g.fillStyle='#110d24';g.fill()
+  g.lineWidth=Math.max(1.8,r*.42)
+  for(let j=0;j<12;j++){
+   g.strokeStyle='hsl('+j*30+',98%,69%)'
+   g.beginPath();g.arc(0,0,r*.82,j*Math.PI/6,(j+1.1)*Math.PI/6);g.stroke()
+  }
+  star(g,0,0,r*.41,'white');g.restore()
+ }
+
  function chest(g,x,y,s,f=0){
   g.save();g.translate(x,y);g.scale(s/80,s/80)
   rect(g,-35,-6,70,34,dark);rect(g,-30,-2,60,25,'#944326')
@@ -70,11 +108,11 @@ const Relics=(()=>{
   rect(g,-8,-8,16,16,colors[i]);if(has(q.chests,i))star(g,0,0,10)
   g.restore()
  }
- function fixtures(g,r,D,game,t){
+ function fixtures(g,r,D,game,t,flash){
   const q=game.q
   g.save();g.translate(r.x*80,r.y*80)
   if(r===D.seal){
-   g.save();g.translate(280,280);seal(g,q,t);g.restore()
+   g.save();g.translate(280,280);seal(g,q,t,flash);g.restore()
    for(const [k,i] of Object.entries(D.entrances)){
     const p=SnakeEngine.point(k)
     g.save();g.translate(280,280);g.rotate(i*Math.PI/2)
@@ -96,7 +134,62 @@ const Relics=(()=>{
    if(q.chests===15)star(g,280,280,30+4*Math.sin(t*.005))
    else for(let i=0;i<4;i++){g.save();g.translate(280,280);g.rotate(i*Math.PI/2);rect(g,-19,-19,17,17,has(q.chests,i)?colors[i]:dark);g.restore()}
   }
-  if(r.dock===0&&q.normal)for(const s of D.secrets)if(s.zone===r.zone){
+  if(r.cross&&q.started){
+   const z=r.zone,mask=(q.traces>>(z*4))&15,ink=colors[z]
+   if(r.court!=null){
+    for(const p of r.ports){
+     const [dx,dy]=[p.dx,p.dy]
+     trace(g,[[280,280],[280+dx*240,280+dy*240]],'#28192b',11)
+     trace(g,[[280,280],[280+dx*240,280+dy*240]],mask===15?gold:'#875c47',3)
+    }
+    if(r.court===4){
+     for(let j=1;j<4;j++)jewel(g,280+(j-2)*44,280,ink,has(mask,j),1.3)
+     if(mask===15&&!has(q.seals,z))star(g,280,280,30+4*Math.sin(t*.006))
+    }else jewel(g,280,280,ink,true,.78)
+   }else if(!r.walk){
+    for(const p of r.ports){
+     const {dx,dy}=p
+     for(let i=0;i<4;i++)rect(g,276+dx*(45+i*42),276+dy*(45+i*42),8,8,r.spoke?ink:'#b98458')
+    }
+    jewel(g,280,280,ink,r.spoke,1.3)
+   }
+  }
+  if(r.court!=null){
+   const bits=q.traces>>(r.zone*4)&15
+   const district=D.districts[r.zone]
+   const index=[1,2,3].find(i=>!(bits&(1<<i)))
+   const target=has(q.seals,r.zone)?district.exit:index?district.groups[index].from:district.ring[4].entry
+   const a=SnakeEngine.point(target),vx=a.x-r.x-3,vy=a.y-r.y-3
+   const dx=Math.abs(vx)>3?Math.sign(vx):0,dy=dx?0:Math.sign(vy)
+   if(dx||dy){
+    g.save();g.translate(280,280);g.rotate(Math.atan2(dy,dx))
+    for(let j=0;j<4;j++){
+     const u=((t*.00064+j*.25)%1)
+     g.globalAlpha=Math.sin(u*Math.PI)*.88;rect(g,68+126*u,-4,7,8,gold)
+    }
+    g.restore()
+   }
+  }
+  for(const p of r.ports){
+   const k=SnakeEngine.K(p.x,p.y),lock=D.locks[k]
+   if(!lock)continue
+   const x=(p.x-r.x)*80,y=(p.y-r.y)*80
+   if(!game.open(k))drawDoor(g,x,y,80,'',0)
+   if(lock.mode==='home'){
+    jewel(g,x+40,y+40,gold,has(q.seals,lock.z),1.3)
+    if(has(q.seals,lock.z))star(g,x+40,y+40,13)
+    continue
+   }
+   if(lock.island!=null)continue
+   if(lock.mode==='after'){
+    if(q.normal)for(let i=0;i<7;i++)rect(g,x+15+7*i,y+60,6,5,'hsl('+i*49+',90%,67%)')
+    continue
+   }
+   const lit=has(q.traces,lock.bit)
+   jewel(g,x+40,y+40,colors[r.zone],lit,1.17)
+   for(let j=0;j<=(lock.bit%4);j++)rect(g,x+37+(j-(lock.bit%4)/2)*9,y+62,6,4,lit?gold:colors[r.zone])
+  }
+  if(q.normal)for(const s of r.rifts||[]){
    const p=SnakeEngine.point(s.portal),x=(p.x-r.x)*80,y=(p.y-r.y)*80
    if(!has(q.gems,s.star))rainbow(g,x,y,80,t);else star(g,x+40,y+40,10)
   }
@@ -143,9 +236,13 @@ const Relics=(()=>{
     }
    }
   }
+  if(D.runes[r.end]!=null){
+   const p=SnakeEngine.point(r.end)
+   jewel(g,(p.x-r.x)*80+40,(p.y-r.y)*80+17,colors[r.zone],game.open(r.end),.72)
+  }
   if(r.end&&D.terms[r.end]){
    const p=SnakeEngine.point(r.end),x=(p.x-r.x)*80,y=(p.y-r.y)*80,type=D.terms[r.end].type
-   if(type==='chest')chest(g,x+40,y+40,75)
+   if(type==='chest')chest(g,x+40,y+40,75,has(q.chests,r.zone)?1:0)
    else if(type==='gem')medal(g,x+40,y+40,68)
    else if(type==='trial')rainbow(g,x,y,80,t)
    else star(g,x+40,y+40,20,colors[r.zone])
@@ -154,16 +251,16 @@ const Relics=(()=>{
  }
  function fold(g,w,h,m,age,rooms){
   rect(g,0,0,w,h,'#110f21')
-  const u=Math.min(w,h)/11.4,F=smooth((age-450)/1250)
+  const F=smooth((age-450)/1250),u=Math.min(w,h)/9.1*(.32+.68*smooth((age-600)/1040))
   g.save();g.translate(w/2,h/2)
   if(age<1360)g.translate(6*Math.sin(age*.089)*(1-F),5*Math.cos(age*.063)*(1-F))
-  for(let row=-5;row<=5;row++)for(let col=-5;col<=5;col++){
+  for(let row=-13;row<=13;row++)for(let col=-13;col<=13;col++){
    const k=(row+4)*9+col+4,cell=Voyage.board[row+4]?.[col+4]
    const keep=cell==='.'||cell==='#'
    const n=(row*17+col*65+900)%23/23
    const drop=keep?0:clamp((age-280-n*560)/770)
-   const r=rooms[col+','+row]
-   if(!r&&!keep)continue
+   const cellRoom=rooms[col+','+row],r=cellRoom?.act==='Z'||cellRoom?.name==='seal'?cellRoom:null
+   if((!r||drop>=1||F>=1)&&!keep)continue
    const x=col*u*(1+.13*F),y=row*u*(1+.13*F)
    g.save();g.translate(x,y+h*drop**2);g.rotate(drop*(n-.5)*3)
    if(r&&F<1){
@@ -174,14 +271,19 @@ const Relics=(()=>{
    }
    if(keep){
     g.globalAlpha=F
-    rect(g,-u*.55,-u*.55,u*1.1,u*1.1,cell==='#'?'#333151':'#585971')
+    rect(g,-u*.53,-u*.53,u*1.06,u*1.06,'#55546c')
+    rect(g,-u*.5,-u*.5,u,u,'#343249')
+    if(r){
+     for(let j=0;j<7;j++)for(let i=0;i<7;i++)if(r.mask[i+7*j])rect(g,(i-3.5)*u*.136,(j-3.5)*u*.136,u*.139,u*.139,'#45445e')
+     rect(g,-u*.46,-u*.49,u*.92,u*.036,colors[r.zone]||gold)
+    }
     if(cell==='#')rect(g,-u*.51,-u*.51,u*1.02,u*.09,'#746885')
     if(Voyage.goals.includes(k)){
      g.strokeStyle=gold;g.lineWidth=3;g.strokeRect(-u*.34,-u*.34,u*.68,u*.68)
     }
     if(k===Voyage.finish)star(g,0,0,u*.32,Voyage.goals.every(l=>m.boxes.includes(l))?gold:'#a9a3aa')
     if(m.boxes.includes(k)){
-     g.save();g.scale(u/80,u/80);drawBox(g,-40,-40,80,'red')
+     g.save();g.scale(u/80,u/80);drawBox(g,-40,-40,80,Voyage.goals.includes(k)?['red','blue','purple','orange'][Voyage.goals.indexOf(k)]:'red')
      rect(g,-29,-7,58,5,'#92392e');rect(g,-5,-28,5,22,'#92392e')
      if(Voyage.goals.includes(k))star(g,0,0,14)
      g.restore()
@@ -192,5 +294,5 @@ const Relics=(()=>{
   }
   g.restore()
  }
- return {star,trace,chest,fixtures,island,fold,colors,clamp,smooth,rect}
+ return {portalMark,star,trace,chest,fixtures,island,fold,colors,clamp,smooth,rect}
 })()

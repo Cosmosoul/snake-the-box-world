@@ -1,6 +1,8 @@
 const D=require('../world-data'),V=require('../voyage'),{point,K,dxy}=require('../engine'),assert=require('node:assert')
 const paths=require('./v094-routes.json'),dirs='rdlu',names=V.directions
 let g=new V(D)
+const tour=[]
+const note=part=>tour.push({part,p:''})
 function reload(){
  const copy=new V(D,JSON.parse(JSON.stringify(g.state)))
  copy.history=JSON.parse(JSON.stringify(g.history))
@@ -9,10 +11,16 @@ function reload(){
  return copy
 }
 const zoneLengths=D.sections.map(row=>row.reduce((n,r)=>n+paths[r.name].length+1,0))
-assert(zoneLengths.every(n=>n>=450&&n<=550))
+assert(zoneLengths.every(n=>n>=440&&n<=800))
 assert.equal(D.total,100)
-assert.equal(Object.keys(D.rooms).length,175)
-assert.equal(Object.keys(D.milestones).length,28)
+for(const [a,b] of Object.entries(D.seams))assert.equal(D.seams[b],a)
+assert.equal(Object.keys(D.way).length,0)
+assert.equal(new Set(D.atlas.goals).size,4)
+for(const [k,id] of Object.entries(D.atlas.cells)){
+ const r=D.rooms[id];assert.equal(+k,40+(r.x+9*r.y)/7)
+}
+assert.equal(Object.keys(D.rooms).length,290)
+assert.equal(Object.keys(D.milestones).length,44)
 for(const {base,other,route} of D.islands){
  for(const row of [[base,...route.slice(0,5)],[other,...route.slice(5)]]){
   for(let i=1;i<row.length;i++){
@@ -26,14 +34,19 @@ console.log('Region routes including entry',zoneLengths)
 const at=()=>D.rooms[g.room(g.state.head)]
 
 function walk(p,part=''){
+ tour.push({part,p})
  let old=g.state.head
  const events=new Set();let shadowPad=false
  for(const c of p){
   const s=g.state
   if(at().trial&&D.circuits[at().name+'b'].some(k=>D.terrain[k].color==='purple'&&g.match(k)))shadowPad=true
   if(!g.move(names[dirs.indexOf(c)])||s.dead)throw Error([part,p,old,s.head,c,at().name,s.tail,s.dead].join(' '))
+  if(g.events.some(e=>['seal','feed','chest'].includes(e.type))){
+   assert(!g.events.some(e=>e.type==='portal'))
+   assert.equal(g.room(s.head),g.room(g.history.at(-1).head))
+  }
   for(const e of g.events)events.add(e.type)
-  if(g.events.some(e=>['enter','seal','trial','chest','gem','feed','ending','truth'].includes(e.type))){
+  if(!process.env.FAST&&g.events.some(e=>['rune','enter','seal','trial','chest','gem','feed','ending','truth'].includes(e.type))){
    const v=reload()
    if(events.has('enter')&&v.q.from){
     assert(v.retreat());assert(!v.q.from)
@@ -78,7 +91,10 @@ function go(dest){
  const a=g.state.head
  const p=find(a,(k,i)=>{
   const v=g.neighbor(k,...dxy[names[i]])
-  if(!g.pass(v)||g.state.objects[v]||v!==dest&&(g.found.has(v)&&g.q.normal&&!(g.q.gems&1<<g.found.get(v).star)||D.gates[v]!=null&&g.q.phase===2||g.room(v)!==g.room(a)))return null
+  const r=D.rooms[g.room(v)]
+  if(!r||!g.pass(v)||g.state.objects[v]||D.locks[v]?.mode==='end')return null
+  if(v!==dest&&(g.found.has(v)&&g.q.normal&&!V.bit(g.q.gems,g.found.get(v).star)||D.gates[v]!=null&&g.q.phase===2||D.terms[v]&&!V.bit(g.q.seals,r.zone)&&(g.q.traces>>(r.zone*4)&15)===15))return null
+  if(g.room(v)!==g.room(a)&&!r.cross&&r.dock==null&&r!==D.seal)return null
   return v
  },k=>k===dest)
  walk(p,dest)
@@ -92,23 +108,36 @@ function lane(rs){
 }
 assert(!g.beginFold());walk('uuuu','start')
 for(let z=0;z<4;z++){
- const r=D.sections[z][0],gate=D.seams[r.entry]
- go(gate)
- lane(D.sections[z]);console.log('seal',z,g.state.steps,g.q.seals)
+ note('zone'+z)
+ const {groups,ring}=D.districts[z]
+ const order=process.env.REVERSE?[0,3,2,1]:[0,1,2,3]
+ for(const i of order){
+  const {from,lane:row,bit}=groups[i]
+  go(from);lane(row)
+  assert(V.bit(g.q.traces,bit))
+  walk(dirs[row.at(-1).dir],'cross')
+  assert(at().cross)
+  if(i===0)note('overview')
+ }
+ go(ring[4].entry);assert(V.bit(g.q.seals,z));assert.equal(at(),ring[4])
+ go(D.districts[z].exit);lane(D.districts[z].home)
+ walk(dirs[D.districts[z].home.at(-1).dir],'home');assert.equal(at(),D.arches[z])
+ go(D.arrival);console.log('seal',z,g.state.steps)
 }
+note('trials')
 for(const [k,z] of Object.entries(D.gates)){
  go(k);walk(paths['trial'+z],'trial'+z);console.log('trial',z,g.q.links)
 }
 assert.equal(g.q.seals,15);assert.equal(g.q.links,15)
-assert(g.beginFold())
+tour.push({part:'map',p:'m'});assert(g.beginFold())
 const boardState=JSON.stringify(g.q.map)
-assert(g.mapMove('down'));assert(g.undo());assert.equal(JSON.stringify(g.q.map),boardState)
-const path=find([40,[30,32,49]],([p,b],i)=>{
+assert(g.mapMove("down"));assert(g.undo());assert.equal(JSON.stringify(g.q.map),boardState)
+const path=find([V.finish,[...V.boxes].sort((a,b)=>a-b)],([p,b],i)=>{
  const d=[1,9,-1,-9][i],t=p+d,u=t+d,ok=x=>V.board[Math.floor(x/9)]?.[x%9]==='.'
  if(!ok(t)||b.includes(t)&&(!ok(u)||b.includes(u)))return null
  return [t,b.map(k=>k===t?u:k).sort((a,b)=>a-b)]
-},([p,b])=>p===V.finish&&V.goals.every(k=>b.includes(k)),300000)
-walk(path,'fold');assert.equal(g.q.phase,4)
+},([p,b])=>p===V.finish&&V.goals.every(k=>b.includes(k)),400000)
+walk(path,'fold');note('isles');assert.equal(g.q.phase,4)
 console.log('fold',path);assert(Object.keys(D.docks).every(k=>!g.linked(k)))
 function macro(z,group){
  const aim=z===-1?0:group?D.islands[z].two:D.islands[z].one
@@ -119,7 +148,7 @@ function macro(z,group){
   if(x<0||x>6||y<0||y>6||Math.abs(t%7-k%7)>1||[3,21,27,45].includes(t))return null
   if(b.includes(t)&&(u===24||b.includes(u)||u%7<1||u%7>5||u<7||u>=42))return null
   return [t,b.map(a=>a===t?u:a)]
- },([k,b])=>z===-1?k===24:k===24+[2,14,-2,-14][aim]&&b[z]===24+[1,7,-1,-7][aim])
+ },([k,b])=>z===-1?k===24:k===24+[2,14,-2,-14][aim]&&b[z]===24+[1,7,-1,-7][aim],720000)
  if(z===-1){walk(p,'finish');return}
  walk(p+dirs[aim].repeat(2),'dock '+z+' '+group)
  assert.equal(at().zone,z);assert.equal(at().dock,group)
@@ -128,19 +157,27 @@ for(let i=0;i<2;i++)for(let z=0;z<4;z++){
  macro(z,i)
  const r=at()
  go(r.gate);walk(dirs[i?D.islands[z].two:D.islands[z].one]);lane(D.islands[z].route.slice(i?5:0,i?15:5))
+ const last=at()
+ walk(dirs[['1,0','0,1','-1,0','0,-1'].indexOf(String(last.out))],'walk back')
+ assert.equal(r,at())
+ const mouth=Object.keys(D.docks).find(k=>g.room(k)===r.id&&g.room(g.linked(k)||'blocked')===D.core.id)
+ go(mouth);walk(dirs[D.docks[mouth].d].repeat(2));assert.equal(at(),D.core)
  console.log('wing',z,g.q.feeds,g.q.chests,g.count)
 }
 macro(-1,0)
-assert(g.q.normal);assert.equal(g.count,80);assert(!g.q.trueEnd);console.log("ordinary ending",g.state.steps)
+assert(g.q.normal);assert.equal(g.count,60);assert(!g.q.trueEnd);console.log("ordinary ending",g.state.steps)
+note('explore')
 for(let z=0;z<4;z++){
  macro(z,0)
- for(const r of D.secrets.slice(z*5,z*5+5)){
+ const first=at()
+ for(const r of D.secrets.slice(z*10,z*10+10)){
   go(r.portal);assert.equal(at().name,r.name)
   walk(paths[r.name],r.name)
  }
- const k=Object.keys(D.docks).find(k=>g.room(k)===at().id&&g.room(g.linked(k)||'blocked')===D.core.id)
+ const k=Object.keys(D.docks).find(k=>g.room(k)===first.id&&g.room(g.linked(k)||'blocked')===D.core.id)
  go(k);walk(dirs[D.docks[k].d].repeat(2));console.log(z,g.count)
 }
 macro(-1,0)
 assert.equal(g.count,100);assert(g.q.trueEnd)
 console.log('true ending',g.state.steps)
+if(process.argv[2])require('fs').writeFileSync(process.argv[2],JSON.stringify(tour))

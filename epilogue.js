@@ -45,40 +45,9 @@ const Ouroboros=(()=>{
   let n=0,u=t
   while(n<lengths.length-1&&u>=lengths[n])u-=lengths[n++]
   const {star,smooth,rect}=Relics,zhMode=Languages.code.startsWith('zh'),s=(zhMode?zh:en)[n]
-  const a=u/lengths[n],sun=smooth((n+a-9)*.8),scale=Math.min(w/480,h/300),W=w/scale,H=h/scale
+  const scale=Math.min(w/480,h/300),W=w/scale,H=h/scale
   g.save();g.setTransform(scale,0,0,scale,w/2,h/2)
-  const bg=g.createLinearGradient(0,-H/2,0,H/2)
-  bg.addColorStop(0,'#09081e');bg.addColorStop(.65,sun>.01?'#362951':'#201837');bg.addColorStop(1,'#09061b')
-  rect(g,-W/2,-H/2,W,H,bg)
-  const time=still?0:t
-  g.save();g.globalAlpha=sun
-  const light=g.createRadialGradient(0,17,2,0,17,215)
-  light.addColorStop(0,'#ffd995');light.addColorStop(.34,'#e06152bc');light.addColorStop(1,'#f76e6a00')
-  rect(g,-W/2,-H/2,W,H,light)
-  for(let j=-16;j<=16;j++){const l=Math.floor(Math.sqrt(257-j*j));rect(g,-l*2,20-35*sun+j*2,4*l,2,'#ffe7b9')}
-  g.restore()
-  for(let i=0;i<100;i++){
-   const theta=i*Math.PI/50+time*.1,k=smooth((n+a-1)*1.8)-smooth(n+a-4)+smooth(n+a-8)-smooth(n+a-11)
-   const x=((i*137.16)%W-W/2)*(1-k)+k*54*Math.cos(theta)
-   const y=((i*73.77)%H-H/2)*(1-k)+k*54*Math.sin(theta)-k*66
-   star(g,x,y,i%9===0?2.8:1.15+.42*Math.sin(time*2+i),'#ffd596')
-  }
-  for(let z=0;z<3;z++)for(let i=-Math.ceil(W/8);i<=W/8;i++){
-   const x=i*4,b=Math.sin(i*.16+z*12)*11+Math.sin(i*.035+z*5)*19+Math.cos(i*.38)*3
-   const fall=smooth(n+a-4)*(1-smooth(n+a-8))*Math.sin(Math.floor(i/8)*4.5)*25
-   const y=Math.floor((z*17+3+b+fall)/3)*3
-   rect(g,x,y,4,H/2-y+1,['#40293d','#261d37','#110e22'][z])
-  }
-  if(n<10&&n>1)for(let i=0;i<9;i++){
-   const x=i*10-45,y=-36+Math.abs(i-4)*5+Math.sin(i*3)*7+smooth(n+a-4)*((i*23)%67)
-   rect(g,x,y,9,Math.max(0,25-y),'#18152b');rect(g,x+3,y+5,2,3,'#ffaf64')
-  }
-  if(n>=11||n===0||n===7)for(let i=6;i>=0;i--){
-   const d=still?0:(time*27)%(W+150)-W/2-75
-   const x=(n===0||n===7?0:d)-i*10+30,y=27+4*Math.sin(x*.09+time*2)
-   rect(g,x,y,9,9,i?['','#fc5454','#f99543','#fdda52','#49dda7','#569df7','#b174ff'][i]:'#fff4e3')
-   if(!i){rect(g,x+5,y+2,2,2,'#171229');rect(g,x+5,y+6,2,2,'#171229')}
-  }
+  rect(g,-W/2,-H/2,W,H,'#0e0c17')
   g.globalAlpha=smooth(u/.7)*smooth((lengths[n]-u)/.65)
   const big=n===0||n===16,sz=big?21:zhMode?14:12
   g.font=sz+'px '+getComputedStyle(document.body).fontFamily;g.textAlign='center';g.textBaseline='middle'
@@ -91,7 +60,7 @@ const Ouroboros=(()=>{
    }
    lines.push(line)
   }
-  lines.forEach((l,i)=>{g.fillStyle=big?'#ffda8a':'#fff1cd';g.fillText(l,0,88+(i-(lines.length-1)/2)*19,416)})
+  lines.forEach((l,i)=>{g.fillStyle=big?'#ffda8a':'#fff1cd';g.fillText(l,0,(i-(lines.length-1)/2)*19,416)})
   g.globalAlpha=1-smooth(t/1.2)*smooth((end-t)/1.6)
   rect(g,-W/2,-H/2,W,H,'#030412')
   g.restore()

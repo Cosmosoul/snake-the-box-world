@@ -3,28 +3,17 @@
 'use strict'
 const {Engine,K,point,clone,dxy}=typeof module==='object'?require('./engine.js'):root.SnakeEngine
 const directions=['right','down','left','up']
-const board=[
- '  #####  ',
- ' ##...## ',
- ' #..#..# ',
- '##.....##',
- '#.......#',
- '#.#...#.#',
- '#.......#',
- '###...###',
- '  #####  '
-]
-const goals=[20,24,67],finish=13
-const bit=(mask,i)=>!!(mask&(1<<i))
+const {board,boxes,goals,finish}= (typeof module==='object'?require('./world-data.js'):root.SNAKE_WORLD).atlas
+const bit=(mask,i)=>Math.floor(mask/2**i)%2===1
 class Voyage extends Engine{
  constructor(data,saved){
   super(data,saved)
-  this.state.quest??={seals:0,links:0,phase:1,feeds:0,chests:0,gems:0,normal:false,trueEnd:false}
+  this.state.quest??={started:false,traces:0,seals:0,links:0,phase:1,feeds:0,chests:0,gems:0,normal:false,trueEnd:false}
   this.ends=new Set(Object.keys(data.terms))
   this.found=new Map(data.secrets.map(r=>[r.portal,r]))
  }
  get q(){return (this.other||this.state).quest}
- get count(){const n=k=>k.toString(2).split('1').length-1;return 20*n(this.q.chests)+n(this.q.gems)}
+ get count(){const n=k=>k.toString(2).split('1').length-1;return 15*n(this.q.chests)+n(this.q.gems)}
  positions(){
   const c=point(this.data.axis),a={'-1':{x:0,y:0}}
   for(let y=-2;y<=2;y++)for(let x=-2;x<=2;x++){
@@ -65,23 +54,30 @@ class Voyage extends Engine{
  open(k){
   const D=this.data
   if(D.docks[k])return !!this.linked(k)
-  if(D.entrances[k]!=null&&bit(this.q.seals,D.entrances[k]))return false
+  if(!this.q.started&&this.room(k)===D.hub&&D.seams[k]&&this.room(D.seams[k])!==D.seal.id)return false
+  const lock=D.locks[k]
+  if(lock){
+   if(lock.mode==='after')return this.q.normal
+   if(lock.mode==='home')return bit(this.q.seals,lock.z)
+   if(lock.mode==='start')return !bit(this.q.traces,lock.bit)||this.room(this.state.head)!==this.room(k)
+   return this.room(this.state.head)!==this.room(k)
+  }
   const r=D.rooms[this.room(k)]
-  if(r?.dock===1&&k===r.gate)return this.awake(r.zone)&&!bit(this.q.chests,r.zone)
-  if(r?.dock===0&&k===r.gate)return !bit(this.q.feeds,r.zone)
+  if(r?.dock===1&&k===r.gate)return this.room(this.state.head)!==r.id||this.awake(r.zone)&&!bit(this.q.chests,r.zone)
+  if(r?.dock===0&&k===r.gate)return this.room(this.state.head)!==r.id||!bit(this.q.feeds,r.zone)
   if(k===D.center)return false
   return this.exitLength(k)&&super.open(k)
  }
  pass(k){
   if(!this.floor.has(k))return false
   const D=this.data,r=D.rooms[this.room(k)]
-  if(k===D.center||D.docks[k]||D.entrances[k]!=null||r?.gate===k)return this.open(k)
+  if(D.seams[k]&&this.room(k)===D.hub||D.locks[k]||k===D.center||D.docks[k]||D.entrances[k]!=null||r?.gate===k)return this.open(k)
   return super.pass(k)
  }
  beginFold(){
-  if(this.q.phase!==2||this.q.links!==15)return false
+  if(this.room(this.state.head)!==this.data.seal.id||this.q.phase!==2||this.q.links!==15)return false
   this.q.phase=3
-  this.q.map={p:40,boxes:[30,32,49],undo:[]}
+  this.q.map={p:finish,boxes:boxes.slice(),undo:[]}
   this.history=[];return true
  }
  mapMove(dir){
@@ -137,16 +133,22 @@ class Voyage extends Engine{
    this.event('portal',dest,{color:D.color[i],arrival:true})
    this.event(type,dest,{i})
   }
+  if(!q.started&&r.id===D.hub&&this.room(k)===D.seal.id){mark();q.started=true}
+  if(D.runes[k]!=null&&!bit(q.traces,D.runes[k])){
+   mark();q.traces|=1<<D.runes[k];this.event('rune',k,{i:D.runes[k]})
+  }
+  if(term?.type==='seal'&&((q.traces>>(4*term.z)&15)!==15||bit(q.seals,term.z)))return true
   if(term){
    const {type,z,number}=term
+   if(type==='feed'&&bit(q.feeds,z)||type==='chest'&&bit(q.chests,z))return true
    mark()
    if(type==='seal'){q.seals|=1<<z;if(q.seals===15)q.phase=2}
    if(type==='trial'){q.links|=1<<z;delete q.from}
    if(type==='feed')q.feeds|=1<<z
    if(type==='chest')q.chests|=1<<z
-   if(type==='gem'){q.gems|=1<<number;delete q.from}
-   const dest=type==='gem'?D.secrets[number].portal:type==='seal'||type==='trial'?D.arrival:K(D.core.x,D.core.y)
-   jump(dest,type,z)
+   if(type==='gem'){if(!bit(q.gems,number))q.gems+=2**number;delete q.from}
+   if(type==='gem'||type==='trial')jump(type==='gem'?D.secrets[number].portal:D.arrival,type,z)
+   else this.event(type,k,{i:z})
   }else if((z!=null&&q.phase===2&&!bit(q.links,z))||(hide&&q.normal&&!bit(q.gems,hide.star))){
    mark();q.from=k;log.portalEntry=true
    const dest=hide||D.trials[z]
@@ -168,6 +170,6 @@ class Voyage extends Engine{
   return true
  }
 }
-Object.assign(Voyage,{board,goals,finish,directions,bit})
+Object.assign(Voyage,{board,boxes,goals,finish,directions,bit})
 if(typeof module==='object')module.exports=Voyage;else root.Voyage=Voyage
 })(globalThis)

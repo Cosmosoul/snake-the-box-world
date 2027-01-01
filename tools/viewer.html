@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Snake the Box　/　全收集回放　0.9.4.1</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0c0b16;color:#f6eddb;font:14px system-ui,"Microsoft YaHei",sans-serif;display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}iframe{display:block;flex:1 1 0;width:100%;border:0;min-height:0;pointer-events:none}footer{border-top:1px solid #423b58;background:#171427;padding:8px max(14px,3vw) max(10px,env(safe-area-inset-bottom))}
+nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}button,select{appearance:auto;font:inherit;color:inherit;cursor:pointer;height:34px;border:1px solid #4f4768;border-radius:5px;padding:0 11px;background:#29253d}button:hover,select:hover{border-color:#ffc06a}#play{background:#ffd285;color:#251e29;font-weight:700;min-width:74px}#timeline{cursor:ew-resize;display:block;width:100%;margin:0;height:24px;accent-color:#ffbf70}
+#time,#stats{font:14px ui-monospace,monospace;font-variant-numeric:tabular-nums}#stats{color:#ffd789}#top{display:flex;align-items:center;justify-content:space-between;min-height:21px}#info{margin-left:auto;color:#bdb4ce;font-size:12px}
+#ticks{position:relative;margin:0 8px;height:5px}#ticks i{position:absolute;top:0;width:2px;height:5px;background:#bb9874}#top b{letter-spacing:1px;color:#b8adc9;font-size:12px}
+@media(max-width:850px){#info,#top b{display:none}footer{padding:5px 9px}nav{gap:4px}button,select{padding:0 6px;height:29px;font-size:12px}#time,#stats{font-size:12px}}
+</style>
+<iframe id="stage" title="蛇箱 · 游戏内实况回放" allow="autoplay" tabindex="-1"></iframe>
+<footer>
+<div id="top"><b>SNAKE THE BOX　/　0.9.4.1</b><span id="stats">正在载入</span><span id="time"></span></div>
+<input id="timeline" type="range" min="0" value="0" step="1" aria-label="回放进度"><div id="ticks"></div>
+<nav><button id="play" disabled>▶ 播放</button><button id="prev" title="上一步［">上一步</button><button id="next" title="下一步 ］">下一步</button>
+<select id="chapter" aria-label="跳转章节"></select>
+<select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option>2</option><option>4</option><option>8</option><option>16</option><option>32</option></select>
+<button id="sound">声音开</button><button id="full">全屏</button><span id="info">空格 播放 / 暂停　← → 5 秒　［ ］ 逐步</span></nav>
+</footer>
+<script>
+'use strict'
+const data=__RECORD__,html=__SOURCE__
+const $=k=>document.getElementById(k),stage=$('stage'),bar=$('timeline'),speed=$('speed'),chapter=$('chapter')
+let player,playing=false,muted=false,time=0,last=0,drag=false,pending=null,restore=false,active=-1
+const fmt=x=>String(Math.floor(x/60000)).padStart(2,'0')+':'+String(Math.floor(x/1000)%60).padStart(2,'0')
+bar.max=data.duration
+for(const o of speed.options)if(!o.text.includes('×')){o.value=o.text;o.text+='×'}
+for(const [t,label] of data.marks){
+ chapter.add(new Option(fmt(t)+'　'+label,t))
+ let e=document.createElement('i');e.style.left=t/data.duration*100+'%';$('ticks').append(e)
+}
+function sound(){
+ const normal=Number(speed.value)===1
+ $('sound').disabled=!normal; $('sound').textContent=normal?(muted?'声音关':'声音开'):'变速静音'
+ player?.audio(playing&&!muted&&normal&&!drag)
+}
+function play(on){
+ if(!player)return
+ if(on&&time>=data.duration)show(0,true)
+ last=performance.now();playing=on;$('play').textContent=on?'Ⅱ 暂停':'▶ 播放';sound()
+}
+function show(to,jump=false){
+ if(!player)return
+ time=Math.min(data.duration,Math.max(0,to))
+ let info
+ try{info=player.frame(time,jump)}catch(e){play(false);$('stats').textContent=e.message;throw e}
+ if(!drag)bar.value=time
+ $('stats').textContent=info[0]+' / '+data.steps.length+' 步　◆ '+info[1]+' / 100　'+info[2]
+ $('time').textContent=fmt(time)+' / '+fmt(data.duration)
+ let ix=data.marks.findLastIndex(a=>a[0]<=time)
+ if(ix!==active){chapter.selectedIndex=ix;active=ix}
+ if(time>=data.duration)play(false)
+}
+function seek(t){show(t,true);last=performance.now();sound()}
+function step(d){
+ play(false)
+ const k=d>0?data.steps.find(t=>t>time+.5):data.steps.findLast(t=>t<time-.5)
+ const t=k??(d>0?data.duration:0)
+ if(d>0&&t-time<3000)show(t);else seek(t)
+}
+function tick(now){
+ requestAnimationFrame(tick)
+ if(pending!==null){const val=pending;pending=null;seek(val);return}
+ if(playing&&!drag&&!document.hidden)show(time+Math.min(250,Math.max(0,now-last))*Number(speed.value))
+ last=now
+}
+$('play').onclick=()=>play(!playing);$('sound').onclick=()=>{muted=!muted;sound()}
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.()
+speed.onchange=()=>{sound();if(player)seek(time)}
+chapter.onchange=()=>seek(+chapter.value)
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1)
+bar.onpointerdown=()=>{drag=true;sound()}
+bar.oninput=()=>{pending=+bar.value}
+function drop(){if(drag){drag=false;last=performance.now();sound()}}
+window.addEventListener('pointerup',drop);window.addEventListener('pointercancel',drop)
+window.addEventListener('keydown',e=>{
+ if(e.target.tagName==='SELECT'&&e.key.startsWith('Arrow'))return
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)play(!playing)}
+ if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();seek(time+(e.key==='ArrowRight'?5000:-5000))}
+ if(e.code==='BracketLeft'||e.code==='BracketRight')step(e.code==='BracketRight'?1:-1)
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden){restore=playing;play(false)}else if(restore)play(true)})
+stage.onload=()=>{
+ player=stage.contentWindow.screening
+ if(!player){$('stats').textContent='请下载文件后在浏览器中打开';return}
+ player.load(data);$('play').disabled=false;show(0);requestAnimationFrame(tick)
+}
+stage.srcdoc=html
+</script></html>
