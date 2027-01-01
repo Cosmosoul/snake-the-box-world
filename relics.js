@@ -22,8 +22,56 @@ const Relics=(()=>{
   else rect(g,-2,-2,4,4,c)
   g.restore()
  }
+ function shutter(g,x,y,s,hue,open=0){
+  if(open>=1)return
+  g.save();g.translate(x,y);g.scale(s/80,s/80)
+  const k=1-open,u=34*k
+  for(const sign of [-1,1]){
+   g.save();g.scale(sign,1)
+   rect(g,35-u,-34,u,68,'#1a1322')
+   if(u>4){
+    rect(g,37-u,-31,u-4,62,'#544157')
+    rect(g,37-u,-31,2,62,hue)
+    for(const t of [-24,19])rect(g,37-u,t,u-4,4,'#917077')
+   }
+   g.restore()
+  }
+  g.scale(k,k)
+  trace(g,[[-9,0],[-9,-12],[-6,-15],[6,-15],[9,-12],[9,0]],dark,10)
+  trace(g,[[-9,0],[-9,-12],[-6,-15],[6,-15],[9,-12],[9,0]],gold,4)
+  rect(g,-16,-4,32,23,dark);rect(g,-13,-2,26,18,gold);rect(g,-3,2,6,9,dark)
+  g.restore()
+ }
+ function relayMap(g,D,game,r,x,y,w,h,old=null){
+  const a=D.atlases[r.atlas],points=game.atlasPositions(r.atlas)
+  const ps=Object.values(points)
+  if(old)for(const [id,v] of Object.entries(points))for(const k of ['x','y'])v[k]=v[k]*old.u+old.pos[id][k]*(1-old.u)
+  const axis=k=>[Math.min(...ps.map(p=>p[k])),Math.max(...ps.map(p=>p[k]))]
+  const [l,b]=axis('x'),[t,d]=axis('y'),unit=Math.min(w/(b-l+1.25),h/(d-t+1.25),h*.48)
+  const center=id=>[x+w/2+unit*(points[id].x-(l+b)/2),y+h/2+unit*(points[id].y-(t+d)/2)]
+  g.save()
+  for(const [id,p] of Object.entries(points)){
+   const [cx,cy]=center(id),v=D.rooms[id],s=unit*.86
+   const col=v.trial?'#fff5d3':v.spire?'#74b8f3':atlasInk[v.module]
+   rect(g,cx-s/2,cy-s/2,s,s,col)
+   roomStamp(g,game,D,v,cx-s*.45,cy-s*.45,s*.9)
+   if(v===r){
+    g.strokeStyle='#fff6c9';g.lineWidth=Math.max(1,unit*.028)
+    g.strokeRect(cx-s*.54,cy-s*.54,s*1.08,s*1.08)
+   }
+  }
+  for(const k of a.lips){
+   const m=D.mouths[k], [cx,cy]=center(m.rid),on=game.connection(k)
+   g.save();g.translate(cx,cy);g.rotate(Math.atan2(m.dy,m.dx));g.scale(unit,unit)
+   rect(g,.354,-.081,on?.15:.08,.162,dark)
+   rect(g,.374,-.055,on?.13:.055,.11,on?'#7dffd1':'#ed9876')
+   g.restore()
+  }
+  g.restore()
+ }
+
  function seal(g,q,t,flash){
-  if(flash&&flash.f<.485)q={...q,seals:q.seals&~(1<<flash.i)}
+  if(flash?.type==='seal'&&flash.f<.485)q={...q,seals:q.seals&~(1<<flash.i)}
   const open=q.seals===15
   for(let i=0;i<4;i++){
    g.save();g.rotate(i*Math.PI/2);g.lineJoin='miter'
@@ -40,7 +88,14 @@ const Relics=(()=>{
     let p=(t*.003+i)%6,j=Math.floor(p),a=path[j],b=path[j+1]
     star(g,a[0]+(b[0]-a[0])*(p-j),a[1]+(b[1]-a[1])*(p-j),6,col)
    }
-   if(open&&!has(q.links,i))rainbow(g,-200,-200,80,t)
+   if(open&&!has(q.links,i)){
+    if(i===0||has(q.links,i-1))rainbow(g,-200,-200,80,t)
+    const anim=flash?.type==='trial'&&flash.i+1===i||flash?.type==='seal'&&flash.i===3&&i===0
+    if(i&&!has(q.links,i-1)||anim){
+     g.save();g.translate(-160,-160);g.rotate(-i*Math.PI/2)
+     shutter(g,0,0,76,col,anim?flash.u:0);g.restore()
+    }
+   }
    else{
     jewel(g,-160,-160,col,lit,1.83)
     if(!lit)for(let j=0;j<=i;j++)rect(g,-163+9*(j-i/2),-127,6,5,col)
@@ -101,11 +156,11 @@ const Relics=(()=>{
    g.save();g.rotate(v.d*Math.PI/2)
    const lit=v.group?has(q.chests,i):has(q.feeds,i)
    rect(g,0,-3,25,6,game.linked(k)?'#91ffc8':colors[i])
-   if(v.group)rect(g,15,-6,8,12,gold)
+   if(!game.available(v))rect(g,15,-6,8,12,'#514957');else if(v.group)rect(g,15,-6,8,12,gold)
    else if(lit)rect(g,18,-4,5,8,'#afffcc')
    g.restore()
   }
-  rect(g,-8,-8,16,16,colors[i]);if(has(q.chests,i))star(g,0,0,10)
+  rect(g,-8,-8,16,16,colors[i]);if(!game.released(q.chests,i))shutter(g,0,0,49,colors[i]);else if(has(q.chests,i))star(g,0,0,10)
   g.restore()
  }
  function fixtures(g,r,D,game,t,flash){
@@ -119,6 +174,11 @@ const Relics=(()=>{
     rect(g,-40,-278,80,76,dark);rect(g,-37,-275,74,70,has(q.seals,i)?'#392936':'#3f3c50')
     for(let j=0;j<=i;j++)rect(g,(j-i/2)*13-4,-226,8,8,colors[i])
     if(has(q.seals,i))star(g,0,-243,12,colors[i]);else trace(g,[[-10,-251],[0,-261],[10,-251]],"#ffedbb",4)
+    const show=flash?.type==='seal'&&flash.i+1===i
+    if(!game.open(k)&&game.state.head!==k||show){
+     g.save();g.translate(0,-240);g.rotate(-i*Math.PI/2)
+     shutter(g,0,0,80,colors[i],show?flash.u:0);g.restore()
+    }
     g.restore()
    }
   }
@@ -172,9 +232,13 @@ const Relics=(()=>{
   }
   for(const p of r.ports){
    const k=SnakeEngine.K(p.x,p.y),lock=D.locks[k]
+   if(D.wingDoors[k]!=null&&!game.open(k)){
+    shutter(g,(p.x-r.x)*80+40,(p.y-r.y)*80+40,80,colors[D.wingDoors[k]])
+    continue
+   }
    if(!lock)continue
    const x=(p.x-r.x)*80,y=(p.y-r.y)*80
-   if(!game.open(k))drawDoor(g,x,y,80,'',0)
+   if(game.state.head!==k&&!game.open(k))drawDoor(g,x,y,80,'',0)
    if(lock.mode==='home'){
     jewel(g,x+40,y+40,gold,has(q.seals,lock.z),1.3)
     if(has(q.seals,lock.z))star(g,x+40,y+40,13)
@@ -197,11 +261,7 @@ const Relics=(()=>{
    const p=SnakeEngine.point(r.gate),x=(p.x-r.x)*80,y=(p.y-r.y)*80
    if(!game.open(r.gate))drawDoor(g,x,y,80,'',0)
    if(r.dock===1){
-    for(let j=0;j<2;j++){
-     const i=(r.zone+j)%4
-     rect(g,x+15+j*30,y+13,20,18,colors[i])
-     if(!has(q.feeds,i))rect(g,x+19+j*30,y+17,12,10,dark)
-    }
+    jewel(g,x+40,y+40,colors[r.zone],has(q.feeds,r.zone),1.5)
    }
   }
   for(const p of r.ports){
@@ -215,26 +275,18 @@ const Relics=(()=>{
   if(r.trial||r.secret){
    rainbow(g,-1,(r.trial?8:3)*80,80,t)
    if(r.trial){
-    const lit=game.aligned(D.terrain[r.bridge])
-    const ink=lit?'#8dffcb':'#bc8649'
-    trace(g,[[442,237],[492,237],[492,512],[561,512]],dark,9)
-    trace(g,[[442,237],[492,237],[492,512],[561,512]],ink,3)
-    rect(g,48,48,397,388,dark);rect(g,54,54,385,376,ink)
-    rect(g,57,57,379,370,'#201d32')
-    for(let y=90;y<416;y+=30)for(let x=77;x<430;x+=30)rect(g,x,y,4,4,'#443751')
-    for(const x of [65,419])for(const y of [65,410])rect(g,x,y,9,9,ink)
-    for(let j=0;j<4;j++)rect(g,563+j*80,512,74,4,lit?'#8dffcb':'#994f52')
-    const pieces=Object.entries(game.state.objects).filter(([,o])=>o.world?.group===r.name)
-    if(pieces.length===2){
-     const a=pieces.sort((a,b)=>a[1].world.index-b[1].world.index).map(([k])=>SnakeEngine.point(k))
-     const dx=a[1].x-a[0].x,dy=a[1].y-a[0].y
-     for(let i=0;i<2;i++){
-      const x=246+(i-.5)*dx*61,y=240+(i-.5)*dy*61
-      rect(g,x-27,y-27,54,54,dark);rect(g,x-23,y-23,46,46,i?'#5a9ae0':'#ecebe3')
-      rect(g,x-17,y-17,34,34,'#302538');rect(g,x-5,y+(i?16:-22),10,7,lit?'#8dffcb':gold)
-     }
-    }
+    const ink=game.connection(r.bridge)?'#8dffcb':'#bc8649'
+    rect(g,48,48,864,395,dark);rect(g,53,53,854,385,ink);rect(g,57,57,846,377,'#201d32')
+    for(let y=80;y<425;y+=30)for(let x=77;x<890;x+=30)rect(g,x,y,4,4,'#443751')
+    relayMap(g,D,game,r,65,65,830,358)
    }
+  }
+  if(r.atlas&&D.atlases[r.atlas].anchor&&r.module===0){
+   const a=SnakeEngine.point(D.atlases[r.atlas].anchor)
+   const x=(a.x-r.x)*80+40,y=(a.y-r.y)*80+40
+   rect(g,x-31,y-31,62,62,dark);rect(g,x-28,y-28,56,56,'#ffde91');rect(g,x-25,y-25,50,50,'#332a3d')
+   star(g,x,y,16)
+   for(const p of r.ports)if(p.dynamic)rect(g,x+p.dx*29-5,y+p.dy*29-5,10,10,'#fff3bc')
   }
   if(D.runes[r.end]!=null){
    const p=SnakeEngine.point(r.end)
@@ -283,7 +335,7 @@ const Relics=(()=>{
     }
     if(k===Voyage.finish)star(g,0,0,u*.32,Voyage.goals.every(l=>m.boxes.includes(l))?gold:'#a9a3aa')
     if(m.boxes.includes(k)){
-     g.save();g.scale(u/80,u/80);drawBox(g,-40,-40,80,Voyage.goals.includes(k)?['red','blue','purple','orange'][Voyage.goals.indexOf(k)]:'red')
+     g.save();g.scale(u/80,u/80);drawBox(g,-40,-40,80,Voyage.goals.includes(k)?'green':'red')
      rect(g,-29,-7,58,5,'#92392e');rect(g,-5,-28,5,22,'#92392e')
      if(Voyage.goals.includes(k))star(g,0,0,14)
      g.restore()
@@ -294,5 +346,5 @@ const Relics=(()=>{
   }
   g.restore()
  }
- return {portalMark,star,trace,chest,fixtures,island,fold,colors,clamp,smooth,rect}
+ return {shutter,relayMap,portalMark,star,trace,chest,fixtures,island,fold,colors,clamp,smooth,rect}
 })()

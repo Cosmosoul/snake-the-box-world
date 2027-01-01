@@ -15,11 +15,11 @@ assert(zoneLengths.every(n=>n>=440&&n<=800))
 assert.equal(D.total,100)
 for(const [a,b] of Object.entries(D.seams))assert.equal(D.seams[b],a)
 assert.equal(Object.keys(D.way).length,0)
-assert.equal(new Set(D.atlas.goals).size,4)
+assert.equal(new Set(D.atlas.goals).size,6)
 for(const [k,id] of Object.entries(D.atlas.cells)){
  const r=D.rooms[id];assert.equal(+k,40+(r.x+9*r.y)/7)
 }
-assert.equal(Object.keys(D.rooms).length,290)
+assert.equal(Object.keys(D.rooms).length,315)
 assert.equal(Object.keys(D.milestones).length,44)
 for(const {base,other,route} of D.islands){
  for(const row of [[base,...route.slice(0,5)],[other,...route.slice(5)]]){
@@ -36,11 +36,21 @@ const at=()=>D.rooms[g.room(g.state.head)]
 function walk(p,part=''){
  tour.push({part,p})
  let old=g.state.head
- const events=new Set();let shadowPad=false
+ const events=new Set();let shadowPad=false,transfers=0,remounts=0,entered=false
  for(const c of p){
   const s=g.state
-  if(at().trial&&D.circuits[at().name+'b'].some(k=>D.terrain[k].color==='purple'&&g.match(k)))shadowPad=true
+  if(at().spire&&D.circuits[at().atlas+'b'].some(k=>D.terrain[k].color==='purple'&&g.match(k)))shadowPad=true
   if(!g.move(names[dirs.indexOf(c)])||s.dead)throw Error([part,p,old,s.head,c,at().name,s.tail,s.dead].join(' '))
+  if(at().atlas){
+   const a=D.atlases[at().atlas]
+   if(at().module)entered=true
+   if(entered&&g.events.some(e=>e.type==='world'))remounts++
+   for(const k of a.lips){
+    const v=g.connection(k)
+    if(v)assert.equal(g.connection(v),k)
+   }
+   for(const e of g.events)if(e.type==='push'&&g.room(e.at)!==g.room(g.state.head))transfers++
+  }
   if(g.events.some(e=>['seal','feed','chest'].includes(e.type))){
    assert(!g.events.some(e=>e.type==='portal'))
    assert.equal(g.room(s.head),g.room(g.history.at(-1).head))
@@ -65,24 +75,37 @@ function walk(p,part=''){
    }
   }
  }
+ if(D.atlases[part]&&!part.startsWith('trial')){
+  assert(entered&&events.has('world')&&g.active[part],part)
+  if(part!=='Z3.0')assert(transfers,part)
+  if(!['Z3.0','Z3.2','Z3.5'].includes(part))assert(remounts>0,part)
+  if(part==='I0.8')assert(events.has('bomb'))
+  if(part==='I1.8'){
+   for(const e of ['cut','crumble','bean'])assert(events.has(e))
+   const k=D.circuits[part].find(k=>D.terrain[k].color==='purple')
+   assert.equal(g.state.shadows[g.room(k)].head,k)
+  }
+  if(part==='I2.8')assert(events.has('portal')&&events.has('dye'))
+  if(part==='I3.8')assert(transfers>=2)
+ }
  if(/^trial/.test(part)){
   assert(p.length<=55&&p.length>=45)
   for(const e of ['cut','bomb','dye','world','crumble','portal','trial'])assert(events.has(e),part+' '+e)
   const r=D.trials[Number(part.slice(-1))]
-  assert.notEqual(g.state.shadows[r.id].head,D.shadows[r.id].head)
+  assert.notEqual(g.state.shadows[r.top].head,D.shadows[r.top].head)
   assert(shadowPad)
  }
 }
-function find(start,next,goal,max=100000){
+function find(start,next,goal,max=100000,degree=4){
  const q=[[start,'']],seen=new Set([JSON.stringify(start)])
  for(let i=0;i<q.length&&i<max;i++){
   const [a,p]=q[i]
   if(goal(a))return p
-  for(let j=0;j<4;j++){
+  for(let j=0;j<degree;j++){
    const b=next(a,j)
    if(b===null)continue
    const h=JSON.stringify(b)
-   if(!seen.has(h)){seen.add(h);q.push([b,p+dirs[j]])}
+   if(!seen.has(h)){seen.add(h);q.push([b,p+dirs[j%4]])}
   }
  }
  throw Error('cannot route '+at().name+' '+q.length+' '+JSON.stringify(start))
@@ -108,6 +131,7 @@ function lane(rs){
 }
 assert(!g.beginFold());walk('uuuu','start')
 for(let z=0;z<4;z++){
+ for(const [k,v] of Object.entries(D.wingDoors))assert.equal(g.open(k),v<=z,'entrance '+k)
  note('zone'+z)
  const {groups,ring}=D.districts[z]
  const order=process.env.REVERSE?[0,3,2,1]:[0,1,2,3]
@@ -126,17 +150,21 @@ for(let z=0;z<4;z++){
 }
 note('trials')
 for(const [k,z] of Object.entries(D.gates)){
+ for(const [t,v] of Object.entries(D.gates))assert.equal(g.pass(t),v<=z)
  go(k);walk(paths['trial'+z],'trial'+z);console.log('trial',z,g.q.links)
 }
 assert.equal(g.q.seals,15);assert.equal(g.q.links,15)
 tour.push({part:'map',p:'m'});assert(g.beginFold())
 const boardState=JSON.stringify(g.q.map)
 assert(g.mapMove("down"));assert(g.undo());assert.equal(JSON.stringify(g.q.map),boardState)
-const path=find([V.finish,[...V.boxes].sort((a,b)=>a-b)],([p,b],i)=>{
- const d=[1,9,-1,-9][i],t=p+d,u=t+d,ok=x=>V.board[Math.floor(x/9)]?.[x%9]==='.'
- if(!ok(t)||b.includes(t)&&(!ok(u)||b.includes(u)))return null
- return [t,b.map(k=>k===t?u:k).sort((a,b)=>a-b)]
-},([p,b])=>p===V.finish&&V.goals.every(k=>b.includes(k)),400000)
+// Search backwards from the resolved board. Reversing a pull is a legal push.
+const backwards=find([V.finish,[...V.goals].sort((a,b)=>a-b)],([p,b],i)=>{
+ const d=[1,9,-1,-9][i%4],t=p+d,u=p-d,ok=x=>V.board[Math.floor(x/9)]?.[x%9]==='.'
+ if(!ok(t)||b.includes(t)||i>=4&&!b.includes(u))return null
+ return [t,i<4?b:b.map(k=>k===u?p:k).sort((a,b)=>a-b)]
+},([p,b])=>p===V.finish&&V.boxes.every(k=>b.includes(k)),400000,8)
+const path=[...backwards].reverse().map(c=>dirs[(dirs.indexOf(c)+2)%4]).join('')
+assert.equal(path.length,104)
 walk(path,'fold');note('isles');assert.equal(g.q.phase,4)
 console.log('fold',path);assert(Object.keys(D.docks).every(k=>!g.linked(k)))
 function macro(z,group){
@@ -153,7 +181,8 @@ function macro(z,group){
  walk(p+dirs[aim].repeat(2),'dock '+z+' '+group)
  assert.equal(at().zone,z);assert.equal(at().dock,group)
 }
-for(let i=0;i<2;i++)for(let z=0;z<4;z++){
+for(let z=0;z<4;z++)for(let i=0;i<2;i++){
+ for(const v of Object.values(D.docks))if(v.z>=0)assert.equal(g.available(v),v.z<z||v.z===z&&v.group<=i)
  macro(z,i)
  const r=at()
  go(r.gate);walk(dirs[i?D.islands[z].two:D.islands[z].one]);lane(D.islands[z].route.slice(i?5:0,i?15:5))

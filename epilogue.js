@@ -1,4 +1,4 @@
-// Coda following the full staff roll. Keep the original text in reading order.
+// Story interlude before the staff roll. Keep the original text in reading order.
 const Ouroboros=(()=>{
  const zh=[
  '《最后的衔尾蛇》',

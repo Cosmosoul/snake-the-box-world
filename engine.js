@@ -28,22 +28,30 @@ class Engine{
  }
  occupiedColor(k){const a=this.at(k);return a&&a.type!=='bottle'?a.color:null}
  match(k){const t=this.data.terrain[k];if(!t||t.t!=='target')return false;if(this.occupiedColor(k)===t.color)return true;const p=this.pair(k);return !!p&&this.occupiedColor(p)===t.color}
- recompute(){this.active={};for(const [id,ps] of this.feeds)this.active[id]=ps.every(p=>this.match(p));}
+ recompute(){
+  this.liveWires={};this.active={}
+  for(const [id,ps] of this.feeds){
+   this.active[id]=ps.every(p=>this.match(p))
+   const a=this.data.atlases?.[id]
+   if(!a?.anchor||!ps.some(p=>this.match(p)))continue
+   // A charged plate stays charged in transit, but its wire must actually reach the host.
+   const seen=new Set([a.host])
+   for(const rid of seen)for(const k of a.lips)if(this.room(k)===rid){
+    const v=this.connection(k);if(v)seen.add(this.room(v))
+   }
+   this.liveWires[id]=seen;this.active[id]&&=ps.every(k=>seen.has(this.room(k)))
+  }
+ }
+ wired(id,k){return this.liveWires[id]?.has(this.room(k))||false}
  room(k){
   if(typeof this.data.id!=='function')return this.data.id;
   const cached=this.address?.get(k);if(cached)return cached;
   const p=point(k),id=this.data.id(p.x,p.y);this.address?.set(k,id);return id
  }
- aligned(t){
-  const nodes={};for(const [k,o] of Object.entries(this.state.objects)){
-   const a=o.coveredBox||o;if(a.world?.group===t.group)nodes[a.world.index]=point(k)
-  }
-  const a=nodes[0],b=nodes[1];return !!a&&!!b&&b.x-a.x===t.dx&&b.y-a.y===t.dy;
- }
  // Coordinates identify a cell for the life of a save. Only seams change.
  atlasPositions(group){
   const a=this.data.atlases?.[group];if(!a)return {};
-  const layout={};
+  const layout={};if(a.anchor)layout[a.host]=point(a.anchor);
   for(const k of a.squares){
    const o=this.state.objects[k],v=o?.coveredBox||o;
    if(v?.world?.atlas===group)layout[v.world.room]=point(k)
@@ -54,8 +62,9 @@ class Engine{
   const edge=this.data.mouths?.[k];if(!edge)return null;
   const {group,rid,dx,dy}=edge,positions=this.atlasPositions(group),p=positions[rid];if(!p)return null;
   for(const [id,a] of Object.entries(positions))if(a.x===p.x+dx&&a.y===p.y+dy){
-   const other=this.data.rooms[id],to=K(other.x+3-3*dx,other.y+3-3*dy);
-   if(this.data.mouths[to]?.group===group)return to
+   return this.data.atlases[group].lips.find(j=>{
+    const b=this.data.mouths[j];return b.rid===id&&b.dx===-dx&&b.dy===-dy
+   })||null
   }
   return null
  }
@@ -64,7 +73,7 @@ class Engine{
   if(lip&&lip.dx===dx&&lip.dy===dy)return this.connection(k)||'blocked';
   const p=point(k);return K(p.x+dx,p.y+dy)
  }
- open(k){if(this.data.mouths?.[k])return !!this.connection(k);const t=this.data.terrain[k];if(!t||t.t!=='door')return true;if(t.group)return this.aligned(t)&&(!t.circuit||!!this.active[t.circuit]);if(t.circuit)return !!this.active[t.circuit];return (this.other?this.other.colors.length+1:this.len)===t.n}
+ open(k){if(this.data.mouths?.[k]&&!this.connection(k))return false;const t=this.data.terrain[k];if(!t||t.t!=='door')return true;if(t.circuit)return !!this.active[t.circuit];return (this.other?this.other.colors.length+1:this.len)===t.n}
  pass(k){if(!this.floor.has(k)&&!(this.state.post&&this.data.bridges?.has(k)))return false;if(this.data.mouths?.[k]&&!this.connection(k))return false;const t=this.data.terrain[k];if(t?.t==='crumble'&&this.state.cracks[k]<=0&&(!this.state.post||this.data.rooms?.[this.room(k)]?.secret))return false;if(t?.t==='door'&&!this.open(k))return false;return true}
  snapshot(){return clone(this.state)}
  // The detour is made on the same grid. Its temporary history never
@@ -160,7 +169,7 @@ class Engine{
   if(e?.type==='head'||e?.type==='body'&&e.i===0){s.facing=dir;return false}
   if(push){
    const dest=s.objects[ahead],a=this.at(ahead);
-   if(e.o?.world?.atlas&&(this.room(ahead)!==this.room(to)||this.data.mouths[ahead]||this.data.terrain[ahead]?.t==='door'||dest?.o==='bomb'))return false;
+   if(e.o?.world?.atlas&&(this.room(ahead)!==this.room(to)||this.data.mouths[ahead]||this.data.terrain[ahead]?.t==='door'||dest?.o==='bomb'||this.data.terrain[ahead]?.t==='crumble'))return false;
    if(this.data.terrain[ahead]?.grate||!this.pass(ahead)||e.o?.world&&dest?.o==='paintbottle'||a&&!(a.type==='bottle'&&e.type!=='bottle')||dest?.o==='bean'||e.type==='bottle'&&dest&&dest.o!=='bomb'){s.facing=dir;return false;}
   }
   s.facing=dir;

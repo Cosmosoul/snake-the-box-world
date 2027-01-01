@@ -38,16 +38,16 @@ function rainbow(g,x,y,s,t){
   g.beginPath();g.arc(0,0,29,i*Math.PI/16,(i+1.1)*Math.PI/16);g.stroke()}
  g.rotate(-t*.003);g.fillStyle='#fff1ba';g.fillRect(-6,-6,12,12);g.restore()
 }
-const atlasInk=['#fff2d3','#6ecbff','#ffa75d'];
+const atlasInk=['#fff2d3','#ffa75d','#6ecbff','#c18af5'];
 // The stamp and the navigation inset read the same persistent room.
 function roomStamp(g,game,D,r,x,y,s){
- const a=s/7;
+ const a=s/r.size;
  g.save();g.translate(x,y);g.scale(a,a);
- g.fillStyle='#191220';g.fillRect(0,0,7,7);
- for(let j=0;j<7;j++)for(let i=0;i<7;i++){
+ g.fillStyle='#191220';g.fillRect(0,0,r.size,r.size);
+ for(let j=0;j<r.size;j++)for(let i=0;i<r.size;i++){
   const k=(r.x+i)+','+(r.y+j),t=D.terrain[k],o=game.state.objects[k];
-  if(!game.floor.has(k))continue;
-  g.fillStyle='#4d4d61';g.fillRect(i,j,1.02,1.02);
+  if(!game.floor.has(k)||t?.t==='crumble'&&game.state.cracks[k]<=0)continue;
+  g.fillStyle='#62617a';g.fillRect(i,j,1.02,1.02);
   if(t?.t==='target'){
    g.strokeStyle=COLOR_HEX[t.color];g.lineWidth=.22;g.strokeRect(i+.1,j+.1,.8,.8)
   }
@@ -65,18 +65,21 @@ function roomStamp(g,game,D,r,x,y,s){
  g.restore()
 }
 function miniWorld(g,x,y,s,o,t,game,D){
- if(o.world.atlas){
-  drawBox(g,x,y,s,o.color);
-  roomStamp(g,game,D,D.rooms[o.world.room],x+12,y+12,s-24);return
+ const r=D.rooms[o.world.room],col=COLOR_HEX[o.color]
+ drawBox(g,x,y,s,o.color)
+ g.save();g.translate(x+40,y+40)
+ g.fillStyle='#1a1226';g.fillRect(-32,-32,64,64)
+ g.fillStyle=col;g.fillRect(-30,-30,60,60)
+ roomStamp(g,game,D,r,-25,-25,50)
+ for(const p of r.ports){
+  const k=p.x+','+p.y
+  if(!D.mouths[k])continue
+  g.save();g.rotate(Math.atan2(p.dy,p.dx))
+  g.fillStyle='#191126';g.fillRect(19,-10,16,20)
+  g.fillStyle=game.connection(k)?'#81ffcd':'#ffda8b'
+  g.fillRect(20,-6,14,12);g.restore()
  }
- drawBox(g,x,y,s,o.color);
- g.save();g.translate(x+16,y+16);g.fillStyle='#180f21';g.fillRect(0,0,48,48);
- const dir=o.world.index===0?1:-1,dx=o.world.dx??1,dy=o.world.dy??0;
- for(let j=0;j<5;j++)for(let i=0;i<5;i++){
-  const edge=j===0||j===4||i===0||i===4,port=i===2+dir*2*dx&&j===2+dir*2*dy;
-  g.fillStyle=port?'#f6c463':edge?'#76312a':'#576274';g.fillRect(2+9*i,2+9*j,8,8)
- }
- g.fillStyle=o.world.index?'#75bbff':'#fff8e6';g.fillRect(19,19,10,10);g.restore()
+ g.restore()
 }
 // One optical pass covers the board, text and interactive overlays together.
 function crtPass(canvas,screen,ui){
@@ -275,7 +278,7 @@ function regionalWall(c,x,y,s,wallSet,cx,cy,z){
 function finishTiles(c,D,r,game,s){
  const z=province(D,r);if(!z)return;
  const [, , , ,light,tint]=provinces[z];
- for(let j=0;j<7;j++)for(let i=0;i<7;i++){
+ for(let j=0;j<r.size;j++)for(let i=0;i<r.size;i++){
   const x=r.x+i,y=r.y+j,k=x+','+y;
   if(!game.floor.has(k)||D.terrain[k]||D.saves.includes(k)||D.arcs[k]||D.after[k])continue;
   c.save();c.translate(x*s,y*s);c.fillStyle=tint;c.globalAlpha=.21;c.fillRect(0,0,s,s);
@@ -328,10 +331,10 @@ function roomBus(g,D,game,r,s,now){
    const lip=a.lips.filter(z=>game.room(z)===id).sort((x,y)=>Math.hypot(...center(x).map((v,j)=>v-src[j]))-Math.hypot(...center(y).map((v,j)=>v-src[j])))[0];
    lead(src,end(lip,34))
   }
-  if(here===a.host){
+  if(here===a.host&&id!==here){
    const box=boxes[id];if(!box)continue;
    const port=path?src:[(box.x+.5)*s,(box.y+.5)*s];
-   lead(port,[(door.x+5.5)*s,(door.y+3.5)*s+offset])
+   if(path)lead(port,center(a.exit).map((n,i)=>i?n+offset:n))
   }
  }
 }

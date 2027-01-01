@@ -48,14 +48,80 @@ function makeWorld(){
   }
   if(sh!=='-')shadows[r.id]={head:at(sh),tail:[],colors:[],facing:'left',dead:false}
   terrain[exit]={t:'door',circuit:tag,grate:true}
-  if(world){
-   const [ax,ay]=dot(pads.find(k=>terrain[k].color==='red')),[bx,by]=dot(pads.find(k=>terrain[k].color==='blue'))
-   const [dx,dy]=r.out,swap=(bx-ax)*dx+(by-ay)*dy<0
-   for(const [index,col] of (swap?['blue','red']:['red','blue']).entries())blocks[col].world={index,group:tag,dx,dy}
-   Object.assign(terrain[exit],{group:tag,dx,dy})
-   r.pair=tag
+ }
+ // A miniature is a live room. Its grid position determines every walkable seam.
+ const mouths={},atlases={}
+ let serial=0
+ function mount(host,anchor,exit){
+  const group=host.name
+  host.atlas=group;host.module=0
+  const a=atlases[group]={host:host.id,anchor,exit,lips:[],squares:[],ids:[host.id]}
+  for(let i=1;i<host.size-1;i++)for(let j=1;j<host.size-1;j++)a.squares.push(pos(host,i,j))
+  return a
+ }
+ function socket(r,d,k=lip(r,d),cargo=true){
+  const [dx,dy]=vec[d],a=atlases[r.atlas]
+  const [x,y]=dot(k)
+  const port=r.ports.find(p=>p.x===x&&p.y===y)
+  if(port)port.dynamic=true
+  else r.ports.push({x,y,dx,dy,dynamic:true})
+  if(cargo)terrain[k]={}
+  mouths[k]={group:r.atlas,rid:r.id,dx,dy}
+  a.lips.push(k)
+ }
+ function moduleRoom(host){
+  const a=atlases[host.atlas],i=a.ids.length
+  const u=make(100+2*serial++,30,host.name+'·'+i,theme[host.zone])
+  Object.assign(u,{atlas:host.atlas,module:i,zone:host.zone,act:host.act})
+  a.ids.push(u.id);return u
+ }
+ // Coordinates in this score are local to the entrance. Letters are sockets,
+ // followed by floor cells, cargo, switches and an optional shadow.
+ const load='23 24 33 34 35 43 53'
+ const turntable='13 23 33 34 35 32 31'
+ const cross='13 23 33 43 53'
+ const shuttle='23 24 33 34 35 43 53 32 31'
+ const journeys={
+  'Z3.0':[[22,'d','35 34 33 32','33r 32+r']],
+  'Z3.2':[[22,'dr',load,'33b'],[43,'l','13 23 33','33+b']],
+  'Z3.5':[[23,'dr',load+' 13','23+g 23:g'],[42,'l',cross+' 42 32 22','33r']],
+  'Z3.11':[[22,'dr',load,'33r'],[43,'ld',turntable,'31+r']],
+  'Z3.16':[[23,'dr',load+' 13 32 31','31+b'],[44,'ld',turntable+' 43 44','33r 23:b']],
+  'Z3.20':[[23,'dr',load,'33r'],[43,'ldu',turntable,'32:g'],[42,'d','35 34 33','33+g']],
+  'I0.8':[[23,'dr',load+' 42 32 41 31 22','33r 43% 32b'],[44,'ld',turntable,'31+b']],
+  'I1.8':[[24,'dr',load+' 32 22','35*b 34*r 32*g 23~2 22+r'],[43,'ld',turntable+' 24 41 51 52','35+g 34+p','52']],
+  'I2.8':[[22,'dr',load+' 13 12 11','11+r 33@12'],[43,'ld',turntable+' 43 44','33b 13:r']],
+  'I3.8':[[23,'ld',turntable,'31+o 13:o'],[43,'rdu',shuttle+' 22',''],[42,'d','35 34 33 32 42 43 44','33r']]
+ }
+ function workshop(r,dir,plan){
+  const turnKey=(u,x,y)=>{const [a,b]=turn(x-3,y-3,dir);return pos(u,a+3,b+3)}
+  const a=mount(r,plan.length===3?turnKey(r,3,4):pos(r,3,3),r.end),tag=r.name
+  slab(r,'...../...../...../...../.....')
+  socket(r,(dir+3)%4,undefined,false)
+  terrain[a.anchor]={anchor:true,grate:true}
+  terrain[r.end]={t:'door',circuit:tag,grate:true}
+  circuits[tag]=[]
+  for(const [seed,ports,cells,items,shadow] of plan){
+   const u=moduleRoom(r),at=p=>turnKey(u,+p[0],+p[1])
+   const col=['white','orange','blue','purple'][u.module]
+   const k=turnKey(r,Math.floor(seed/10),seed%10)
+   objects[k]={o:'box',color:col,world:{atlas:tag,room:u.id}}
+   for(const s of ports)socket(u,('rdlu'.indexOf(s)+dir)%4)
+   for(const p of cells.split(' '))floor.add(at(p))
+   if(shadow)shadows[u.id]={head:at(shadow),tail:[],colors:[],facing:'left',dead:false}
+   for(const item of items.split(' ').filter(Boolean)){
+    const k=at(item),op=item[2],color=hues[item[3]]
+    if(op==='+'){circuits[tag].push(k);terrain[k]={t:'target',color}}
+    else if(op==='*')objects[k]={o:'bean',color}
+    else if(op==='~')terrain[k]={t:'crumble',n:+item[3]}
+    else if(op===':')objects[k]={o:'paintbottle',color}
+    else if(op==='%')objects[k]={o:'bomb'}
+    else if(op==='@')objects[k]=objects[at(item.slice(3))]={o:'portal',color:'purple',code:k}
+    else objects[k]={o:'box',color:hues[op]}
+   }
   }
  }
+
  const lobby=make(0,1,'foyer',0)
  slab(lobby,'##.##/...../#...#/...../##.##')
  for(const [i,j,cmd] of [[3,1,'start'],[1,2,'howto'],[5,2,'load'],[1,4,'settings'],[5,4,'quit']])menu[pos(lobby,i,j)]=cmd
@@ -71,6 +137,7 @@ function makeWorld(){
   const xy=(a,b)=>{const [x,y]=turn(a-3,(b-3)*side,dir);return pos(r,3+x,3+y)}
   r.entry=lip(r,(dir+2)%4);r.end=lip(r,out);r.out=vec[out];r.dir=dir
   terrain[r.entry]={t:'door',n:1,grate:true}
+  if(journeys[r.name])return workshop(r,dir,journeys[r.name])
   puzzle(r,spec,xy,bend,r.name,r.end)
  }
  const crossroads=[],roads=[],runes={},locks={},posts=[],arches=[],districts=[]
@@ -140,12 +207,15 @@ function makeWorld(){
   const [a,b]=turn(-2,-2,z),door=pos(hub,3+a,3+b)
   gates[door]=z
   const r=make(12+z*3,12,'trial'+z,theme[z],12)
-  r.zone=z;r.trial=true;r.entry=pos(r,0,8);r.end=pos(r,9,0)
+  r.zone=z;r.trial=true;r.entry=pos(r,0,8);r.end=pos(r,9,6)
+  mount(r,null,r.end);const spire=moduleRoom(r)
+  spire.spire=true;spire.entry=pos(spire,3,6);spire.end=pos(spire,3,0)
+  r.top=spire.id;floor.add(spire.entry);floor.add(spire.end)
   const inner=pos(r,6,8),bridge=pos(r,9,6)
   for(const k of [r.entry,r.end,inner,bridge])floor.add(k)
   terrain[r.entry]={grate:true};r.bridge=bridge
   puzzle(r,deck.trials[z][0],(a,b)=>pos(r,a,b+5),false,r.name+'a',inner)
-  puzzle(r,deck.trials[z][1],(a,b)=>pos(r,6+b,6-a),false,r.name+'b',r.end)
+  puzzle(spire,deck.trials[z][1],(a,b)=>pos(spire,b,6-a),false,r.name+'b',spire.end)
   for(let i=7;i<=10;i++)for(let j=7;j<=10;j++)floor.add(pos(r,i,j))
   const [gx,gy,n]=[[5,8,3],[3,7,2],[3,7,3],[3,6,2]][z]
   terrain[pos(r,gx,gy)]={t:'door',n}
@@ -153,15 +223,23 @@ function makeWorld(){
   objects[pos(r,7,8)]={o:'box',color:'red'}
   objects[pos(r,8,8)]={o:'paintbottle',color:'green'}
   terrain[p]={t:'target',color:'green'};circuits[r.name]=[p];lead(p,bridge,r.name)
-  terrain[bridge]={t:'door',grate:true,group:r.name,circuit:r.name,dx:0,dy:-1}
+  terrain[bridge]={t:'door',grate:true,circuit:r.name}
+  terrain[spire.entry]={grate:true}
+  socket(r,3,bridge,false);socket(spire,1,spire.entry,false)
   const pair=[[[8,10],[9,9]],[[9,10],[8,9]],[[9,10],[10,9]],[[8,10],[10,9]]][z]
-  pair.forEach(([x,y],index)=>objects[pos(r,x,y)]={o:'box',color:index?'blue':'white',world:{group:r.name,index,dx:0,dy:-1}})
-  terms[r.end]={type:'trial',z};trials.push(r)
+  pair.forEach(([x,y],index)=>objects[pos(r,x,y)]={o:'box',color:index?'blue':'white',world:{atlas:r.name,room:index?spire.id:r.id}})
+  terms[spire.end]={type:'trial',z};trials.push(r)
  }
  const core=make(20,0,'axis',2),axis=pos(core,3,3)
  slab(core,'...../...../...../...../.....')
  saves.push(axis)
  for(let a=0;a<=6;a++)for(let b of [0,6])for(const k of [pos(core,a,b),pos(core,b,a)]){floor.add(k);terrain[k]={grate:true}}
+ // All routes to an unopened spoke, including the lateral arches, share its seal.
+ const wingDoors={...entrances}
+ for(const a of arches)for(const p of a.ports){
+  const k=key(p.x,p.y),to=rooms[id(...dot(seams[k]))]
+  if(to.spoke)wingDoors[k]=to.zone
+ }
  const worldPieces={}
  for(let z=0;z<4;z++){
   const [dx,dy]=turn(-1,-1,z),home=pos(core,3+dx,3+dy)
@@ -222,11 +300,11 @@ function makeWorld(){
  }
  // A map step is exactly one existing chamber, even in the folded world.
  const site=r=>40+r.x/7+9*r.y/7
- const atlas={cells:{},boxes:sections.map(row=>site(row[0])),goals:arches.map(site),finish:site(hub)}
+ const atlas={cells:{},boxes:[47,42,49,59,22,31],goals:[39,58,32,30,46,67],finish:site(hub)}
  for(const r of Object.values(rooms))if(r===hub||r.act==='Z'&&Math.max(Math.abs(r.x),Math.abs(r.y))<=21)atlas.cells[site(r)]=r.id
  atlas.board=Array.from({length:9},(_,y)=>Array.from({length:9},(_,x)=>atlas.cells[y*9+x]?'.':' ').join(''))
- return {atlas,rooms,terrain,objects,circuits,shadows,zones,wires,links,saves,menu,start,floor:[...floor],walls,id,milestones,hub:lobby.id,center,arrival,axis,core,seal:hub,worldPieces,sections,trials,secrets,islands,gates,terms,entrances,docks,seams,way,color,
- total:100,version:941,districts,roads,runes,locks,crossroads,arches,exit:axis,arcs:{},after:{},medalSpots:{},mouths:{},atlases:{},bridges:new Set(),expanded:true,remix:true,pending:()=>secrets.map(r=>({k:r.portal})),makeWorld}
+ return {atlas,rooms,terrain,objects,circuits,shadows,zones,wires,links,saves,menu,start,floor:[...floor],walls,id,milestones,hub:lobby.id,center,arrival,axis,core,seal:hub,worldPieces,sections,trials,secrets,islands,gates,terms,entrances,docks,seams,way,color,wingDoors,
+ total:100,version:942,districts,roads,runes,locks,crossroads,arches,exit:axis,arcs:{},after:{},medalSpots:{},mouths,atlases,bridges:new Set(),expanded:true,remix:true,pending:()=>secrets.map(r=>({k:r.portal})),makeWorld}
 }
 const data=makeWorld()
 if(typeof module==='object')module.exports=data
