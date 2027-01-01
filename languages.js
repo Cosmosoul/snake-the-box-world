@@ -30,6 +30,8 @@ for(const key of codes){
  if(values.length!==keys.length)throw Error(key+' '+values.length+'/'+keys.length);
  dict[key]=Object.fromEntries(keys.map((k,i)=>[k,values[i]]))
 }
+const prompts=[["要覆盖现有存档吗？重新开始后，之前的进度将无法恢复。", "覆盖并开始"], ["要覆蓋現有存檔嗎？重新開始後，之前的進度將無法復原。", "覆蓋並開始"], ["Overwrite your save and start a new game? Your current progress will be lost.", "Overwrite and start"], ["セーブデータを上書きしますか？これまでの進行状況は元に戻せません。", "上書きして開始"], ["기존 저장 파일을 덮어쓸까요? 지금까지의 진행 상황은 복구할 수 없습니다.", "덮어쓰고 시작"], ["Écraser votre sauvegarde ? Votre progression sera définitivement perdue.", "Écraser et commencer"], ["¿Sobrescribir la partida guardada? Se perderá todo el progreso actual.", "Sobrescribir y empezar"], ["Spielstand überschreiben? Dein bisheriger Fortschritt geht verloren.", "Überschreiben und starten"], ["Substituir o jogo salvo? Você perderá todo o progresso atual.", "Substituir e começar"], ["Sovrascrivere il salvataggio? Perderai tutti i progressi attuali.", "Sovrascrivi e inizia"], ["Перезаписать сохранение? Весь текущий прогресс будет потерян.", "Перезаписать и начать"], ["Kayıtlı oyunun üzerine yazılsın mı? Mevcut ilerlemen silinecek.", "Üzerine yaz ve başla"], ["Nadpisać zapis gry? Utracisz dotychczasowe postępy.", "Nadpisz i rozpocznij"]];
+codes.forEach((c,i)=>{[dict[c].overwrite,dict[c].replaceSave]=prompts[i]});
 const t=k=>dict[code][k];
 function swap(n){code=codes[(codes.indexOf(code)+n+codes.length)%codes.length];Save.data.lang=code;Save.save()}
 function select(c){if(codes.includes(c)){code=c;Save.data.lang=c;Save.save()}}

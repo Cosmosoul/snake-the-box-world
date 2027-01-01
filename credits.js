@@ -1,2 +1,1 @@
-// Literal lines are displayed as written. @keys follow the selected language.
-window.CREDITS = ['Snake the Box','','@design','Cosmosoul','','@thanks','@everyone','','@complete','','@bye'];
+window.CREDITS = ["Snake the Box", "Starberry Studio", "", "@design", "Aton_sWen", "", "Robert Schumann", "Kinderszenen, Op. 15 No. 1", "Von fremden Ländern und Menschen", "", "Salamander Grand Piano", "Alexander Holm  ·  CC BY 3.0", "creativecommons.org/licenses/by/3.0/", "", "Fireworks 11", "DRAGON-STUDIO", "Pixabay", "", "@thanks", "@everyone", "", "@complete", "46 / 46", "", "Starberry Studio", "士塔啤梨工作室"];

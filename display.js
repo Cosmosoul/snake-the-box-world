@@ -83,8 +83,15 @@ function composeDisplay(screen,bend){
     if(el.matches('#idle kbd')){
      const t=(now%2650)/2650;g.translate(cx,cy);g.rotate(t<.52?0:.103*Math.sin((t-.52)*Math.PI*4/.48)*Math.sin((t-.52)*Math.PI/.48));g.translate(-cx,-cy)
     }
-    const color=el.matches('kbd')?'#e5dfce':el.disabled?'#97979e':el===hovered?'#cccac5':'#aeadaf';
-    relief(x,y,w,h,color,el.matches('section')?3:2);
+    const frame=el.matches('section,.hud-panel,.notification,.mapButton,.square');
+    const color=frame?'#211e36':el.matches('kbd')?'#f8e8cd':el.disabled?'#89869a':el===hovered?'#ffdf97':el.matches('#ok,#resumeButton')?'#ffce80':'#e8dbcb';
+    if(frame){
+     rect(x+3,y+5,w,h,'#090715');rect(x,y,w,h,'#121024');
+     rect(x+1,y+1,w-2,h-2,'#88748a');rect(x+3,y+3,w-6,h-6,color);
+     rect(x+4,y+4,w-8,1,'#4c4465');
+     for(const a of [x+1,x+w-6])for(const b of [y+1,y+h-6])rect(a,b,5,5,'#efc481');
+     if(el.matches('section')){rect(x+w*.33,y+1,w*.34,2,'#ffce80');rect(x+w*.45,y+h-3,w*.1,2,'#ffce80')}
+    }else relief(x,y,w,h,color,2);
     if(el.matches('.modal-box')){g.beginPath();g.rect(x+3,y+3,w-6,h-6);g.clip()}
     if(el.matches(':focus-visible')){g.strokeStyle='#695636';g.strokeRect(x+4,y+4,w-8,h-8)}
    }
@@ -93,13 +100,13 @@ function composeDisplay(screen,bend){
     g.lineWidth=2;g.strokeStyle='#ffce64';g.strokeRect(x-1,y-1,w+2,h+2)
    }
    if(el.id==='toast'){rect(x,y,w,h,'#ab9468');rect(x+1,y+1,w-2,h-2,'#181426')}
-   if(el.id==='pauseButton'){rect(cx-8,cy-9,6,18,'#1c1b26');rect(cx+2,cy-9,6,18,'#1c1b26')}
-   else if(el instanceof HTMLCanvasElement)g.drawImage(el,x,y,w,h);
+   if(el.id==='pauseButton'){rect(cx-8,cy-9,6,18,'#ffdd96');rect(cx+2,cy-9,6,18,'#ffdd96')}
+   else if(el instanceof HTMLCanvasElement){if(el.id==='logo')g.imageSmoothingEnabled=false;g.drawImage(el,x,y,w,h)}
    else if(el.type==='checkbox'){
-    rect(x,y,w,h,'#51505b');rect(x+2,y+2,w-3,h-3,'#efeee8');if(el.checked)rect(x+5,y+5,w-10,h-10,'#19284b')
+    rect(x,y,w,h,'#51505b');rect(x+2,y+2,w-3,h-3,'#efeee8');if(el.checked)rect(x+5,y+5,w-10,h-10,'#24746c')
    }else if(el.type==='range'){
     const pos=(w-16)*(el.value-el.min)/(el.max-el.min);
-    rect(x,y,w,h,'#665f73');rect(x,y,pos+8,h,'#19284b');relief(x+pos,cy-10,16,20,'#bebbc0')
+    rect(x,y,w,h,'#665f73');rect(x,y,pos+8,h,'#7dcbbd');relief(x+pos,cy-10,16,20,'#ffda91')
    }else{
     for(const node of el.childNodes){
      if(node.nodeType===1){render(node);continue}

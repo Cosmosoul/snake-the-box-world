@@ -1,8 +1,8 @@
-/* Starberry Studio. Original procedural samples and film score at 24 kHz.
+/* Starberry Studio. Original procedural samples and opening cue at 24 kHz.
    The same stereo PCM generator runs offline for the films and in a browser worker. */
 function studioPCM(cue,seed=7){
- const hz=24000,opening=cue==='intro',ending=cue==='end',film=opening||ending;
- let secs=opening?6:ending?64:cue==='firework'?1.48:1;
+ const hz=24000,opening=cue==='intro',film=opening;
+ let secs=opening?6:1.28;
  let L=new Float32Array(secs*hz),R=new Float32Array(L.length),end=0;
  const rng=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
  const tau=Math.PI*2,sin=Math.sin,freq=m=>440*2**((m-69)/12);
@@ -32,18 +32,6 @@ function studioPCM(cue,seed=7){
   let phase=0;
   voice(at,dur,v,pan,(t,u)=>{phase+=tau*(to+(f-to)*(1-u)**3)/hz;return sin(phase)*Math.exp(-4.5*u)})
  }
- function shell(at,p,vol){
-  const pitch=.86+rng()*.28;
-  dust(at,.34,1.55*vol,385,p,7);
-  sweep(at,.54,109*pitch,41,.27*vol,p);
-  dust(at+.012,.72,.54*vol,1460,p,6,.012);
-  dust(at+.085,.94,.45*vol,560,-p,5,.042);
-  for(let i=0;i<34;i++){
-   const t=rng()**.85;
-   dust(at+.07+t*.86,.018+rng()*.065,(1-t*.75)*(.04+rng()*.12)*vol,1800+rng()*3100,.5*p+rng()-.5,5,.001)
-  }
-  dust(at+.35,1,.17*vol,580,0,4,.09)
- }
  if(opening){
   dust(.12,1.56,.15,2400,-.24,1,.8);
   for(let [i,m] of [91,88,84,81,76].entries())key(.31+i*.191,m,.59,.085+i*.011,0,-.55+i*.14);
@@ -52,61 +40,45 @@ function studioPCM(cue,seed=7){
   for(let [i,m] of [74,78,83,81].entries())key(2.52+[0,.17,.35,.73][i],m,2.2,.185,3);
   for(const m of [38,57,61,64,66])key(2.73,m,2.7,.074,2);
   key(3.28,93,1.72,.064)
- }else if(ending){
-  // 24 bars at 96 BPM. Six bars for the pull-back, a lift into the last
-  // chorus, then the studio motif returns in a sparse electric piano coda.
-  const bar=2.5,b=.625;
-  const chords=[[38,54,57,61,64],[35,50,54,57,61],[31,50,54,57,59],[33,52,55,59,62],[31,50,54,57,61],[33,49,55,57,64],
-   [38,52,54,57,61],[37,52,57,59,64],[35,50,54,57,61],[33,52,55,59,62],[31,50,54,57,59],[42,52,57,61,64],[40,50,55,59,62],[33,49,55,59,64],
-   [38,54,57,61,64],[42,52,57,61,64],[43,54,57,59,62],[45,55,59,62,64],[35,50,54,57,61],[40,50,55,59,62],[31,50,54,57,59],[33,49,55,59,64],[38,52,54,57,61],[38,54,57,61,64]];
-  const lines=[[74,78,83,81],[78,73,71],[69,71,74,78],[76,74,71,73],[74,76,78,81,83],[81,76,73],
-    [69,74,78,76],[73,71,69],[66,69,73,74],[76,71,69,64],[67,71,78,76],[73,69,66],[67,71,74,78,76],[73,76,81],
-    [86,81,78,76,78],[81,78,73,76],[79,83,86,81,78],[76,79,83,81],[78,81,85,86],[83,78,76,74],[71,74,78],[76,73,69],[74,78,83,81],[74]];
-  for(let j=0;j<24;j++){
-   const ch=chords[j],t=bar*j,peak=j>=14&&j<20,groove=j>=6&&j<21;
-   for(let k=1;k<5;k++){
-    key(t+(k-1)*.038,ch[k],j===23?5.9:2.85,.071,0,k%2?.4:-.4);
-    if(j<21)key(t-.0,ch[k],3.1,peak?.049:.028,2,(k-2.5)*.46)
-   }
-   key(t,ch[0],j===23?4:2.55,.173,1);
-   if(groove){
-    for(let [i,p] of [0,1.75,2.5,3.5].entries())key(t+p*b,ch[0]+[0,7,12,7][i],.56,.082,1);
-    for(let p of [0,2.5])sweep(t+p*b,.24,130,45,.15);
-    for(let p of [1,3]){dust(t+p*b,.21,.18,1900);sweep(t+p*b,.13,202,147,.05)}
-    for(let i=0;i<8;i++){dust(t+i*b/2,.091,.031,5500,i%2?.42:-.42);if(peak||j%2)key(t+i*b/2,ch[1+i%4]+12,.47,.051,0,i%2?.57:-.57)}
-   }
-   const notes=lines[j],offset=notes.length===5?[0,.75,1.5,2,3]:notes.length===4?[0,1,1.5,2.75]:[0,1.5,2.5];
-   notes.forEach((m,i)=>{
-    const at=t+b*offset[i],d=j===23?5.25:i===notes.length-1?1.45:(offset[i+1]-offset[i])*.84;
-    key(at,m,d,peak?.167:.135,3,-.08);key(at+.016,m,1.07,.069,0,.26);
-    if(peak)key(at+.08,m-12,d,.083,3,.14)
-   })
-  }
-  for(let i=0;i<5;i++)key(.75+i*.21,69+([0,5,9,14,12][i]),1.1,.08);
-  for(let i=0;i<13;i++)shell(4.82+i*.594,i%2?.63:-.63,i%3?.23:.37)
  }else{
-  const v=.925+rng()*.15,p=rng()*.17-.085;
-  if(cue==='firework')shell(0,p*8,.72);
-  else if(['walk','shadow','push','world','bump','door','seam'].includes(cue)){
-   const hard=['world','push','door'].includes(cue),d=hard?.185:.087;
-   dust(0,d,hard?.39:.205,(hard?810:1220)*v,p,5);
-   sweep(.002,d,(hard?164:213)*v,(hard?65:94)*v,hard?.151:.089,p);
-   if(hard){dust(.033,d,.19,490*v,-p,3,.032);sweep(.094,.109,145*v,97,.091)}
-   if(cue==='world'||cue==='door')key(.085,cue==='world'?45:57,.48,.114,1);
-   if(cue==='shadow')key(.053,59,.21,.045);
-   if(cue==='seam')dust(.017,.28,.16,1020,p,4,.045)
-  }else if(cue==='bomb'||cue==='crumble'||cue==='cut'){
-   const big=cue==='bomb';
-   sweep(0,big?.51:.156,big?128:318,52,big?.33:.15);
-   dust(0,big?.75:.23,big?1.3:.49,big?345:1050);
-   for(let i=0;i<(cue==='cut'?3:11);i++)dust(.02+rng()**2*.28,.043+rng()*.07,.13,870+rng()*2200,rng()-.5);
-   if(cue==='crumble')sweep(.17,.21,117,63,.1)
+  const v=.84+rng()*.3,p=rng()*.23-.11;
+  // A rounded attack and a separate release for wood, felt, air and glass.
+  function hush(at,dur,vol,cut,pan=p){
+   let a=0,b=0,c=0,dc=0;
+   const k=1-Math.exp(-tau*cut/hz);
+   voice(at,dur,vol,pan,(t,u)=>{
+    a+=k*(rng()*2-1-a);b+=k*(a-b);c+=k*(b-c);dc+=.015*(c-dc);
+    return (c-dc)*Math.sin(Math.PI*u)**1.43*(1-.42*u)
+   },.019)
+  }
+  function felt(at,m,dur,vol,pan=p){
+   const w=tau*freq(m);
+   voice(at,dur,vol,pan,(t,u)=>Math.exp(-u*3.6)*(sin(w*t)+.14*sin(w*t*2.001)+.042*sin(w*t*3.02))*Math.sin(Math.min(1,t/.032)*Math.PI/2)**2,.018)
+  }
+  if(cue==='door'||cue==='seam'){
+   const lift=cue==='door';
+   hush(.001,.218*v,.145,420*v,p);
+   hush(.025,.287*v,.067,780/v,-p);
+   if(lift)felt(.026,47,.26,.034);
+  }else if(cue==='shadow'||cue==='bump'){
+   hush(0,.14*v,.113,390*v);
+   felt(.009,cue==='shadow'?52:42,.147,.023);
+  }else if(cue==='world'||cue==='crumble'||cue==='cut'||cue==='bomb'){
+   const big=cue==='bomb',stone=cue==='crumble';
+   const d=big?.76:stone?.4:cue==='world'?.31:.216;
+   hush(0,d*.84,big?.7:.27,big?315:480*v);
+   hush(.04,d,big?.3:.106,720/v,-p);
+   if(big)voice(.012,.62,.144,0,(t,u)=>sin(tau*(57*t+1.45*(1-Math.exp(-t*38))))*Math.exp(-4*u),.018);
+   else felt(.014,stone?38:cue==='world'?43:50,d,.056);
+   if(stone||big)for(let j=0;j<6;j++)hush(.037+rng()*d*.65,.095+rng()*.11,.093,480+rng()*612,rng()-.5);
+   if(cue==='cut')felt(.082,62,.21,.032,-p)
   }else{
-   const phrases={glass:[72,79],portal:[54,61,69,76],bean:[71,76],undo:[69,62],dye:[62,69,76],relay:[57,66,74],save:[62,69,73,78],medal:[74,78,81,86],menu:[69],win:[50,57,66,74,81],complete:[50,57,66,71,74,81]};
-   let list=phrases[cue]||[64],prize=['save','medal','win','complete'].includes(cue);
-   list.forEach((m,i)=>key(i*(prize?.067:.043),m,prize?.66:.32,(prize?.182:.119)/(1+i*.23),0,p));
-   if(cue==='glass'||cue==='dye')for(let i=0;i<3;i++)sweep(i*.038,.092,340*v+i*80,590*v,.064);
-   if(cue==='portal')dust(.01,.47,.15,960,.24,2,.16)
+   const phrases={glass:[60,67],portal:[54,61,69,76],bean:[66,71],undo:[64,57],dye:[57,62,71],relay:[57,66,74],save:[62,69,73,78],medal:[74,78,81,86],menu:[62],win:[50,57,66,74,81],complete:[50,57,66,71,74,81]};
+   const list=phrases[cue]||[57],prize=['save','medal','win','complete'].includes(cue);
+   const amp=prize?.119:cue==='glass'?.039:cue==='menu'?.056:.073;
+   list.forEach((m,i)=>felt(i*(prize?.079:.056),m,prize?.62:.275,amp/(1+i*.25),p+(i%2?.11:-.11)));
+   if(cue==='glass'||cue==='dye')hush(0,.154*v,.142,479/v);
+   if(cue==='portal')hush(.012,.47,.245,980,.22)
   }
  }
  const length=film?L.length:end;

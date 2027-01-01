@@ -11,8 +11,8 @@ const Cinema=(()=>{
  const colors=['#f24e51','#c68aff','#4cebaf','#67c6ff','#ff7e40','#ffce5b'];
  let script='',font='sans-serif';
  function config(s){script=s.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>!x.trim().startsWith('#')).join('\n').trim()}
- config(window.CREDITS_TEXT||'Snake the Box\nStarberry Studio\n\n@design\nCosmosoul\n\n@thanks\n@everyone\n\n@complete\n46 / 46\n\nStarberry Studio\n士塔啤梨工作室');
- if(!window.CREDITS_TEXT&&location.protocol!=='file:')fetch('credits.txt?v=090',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(s=>s&&config(s)).catch(()=>{});
+ config(window.CREDITS_TEXT||"Snake the Box\nStarberry Studio\n\n@design\nAton_sWen\n\nRobert Schumann\nKinderszenen, Op. 15 No. 1\nVon fremden Ländern und Menschen\n\nSalamander Grand Piano\nAlexander Holm  ·  CC BY 3.0\ncreativecommons.org/licenses/by/3.0/\n\nFireworks 11\nDRAGON-STUDIO\nPixabay\n\n@thanks\n@everyone\n\n@complete\n46 / 46\n\nStarberry Studio\n士塔啤梨工作室");
+ if(!window.CREDITS_TEXT&&location.protocol!=='file:')fetch('credits.txt?v=930',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(s=>s&&config(s)).catch(()=>{});
  const sheet=document.createElement('canvas');sheet.width=960;sheet.height=540;
  const g=sheet.getContext('2d'),ink='#171423',gold='#ffcd58',cream='#fff0cd';
  function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x*2)*.5,Math.round(y*2)*.5,w,h)}
@@ -55,9 +55,9 @@ const Cinema=(()=>{
   if(head)for(let i of [-1,1]){box(x+z*i*.19-z*.12,y-z*.12,z*.24,z*.26,ink);box(x+z*i*.19-z*.02,y-z*.1,z*.09,z*.09,cream)}
  }
  function petals(t,j){
-  let age=t-4.82-j*.594;if(age<-.3||age>2.4)return;
+  let age=t-4.82-j*.594;if(age<(j?-.37:-1.12)||age>2.4)return;
   const x=[82,393,120,343,42,442,205,288,61,427,163,315,231][j],y=[75,122,184,53,142,60,38,212,45,171,80,78,99][j],r=43+hash(j)*44,col=colors[j%6];
-  if(age<0){for(let i=0;i<9;i++)alpha(1-i/9,()=>box(x,y-age*290+i*3,1.5,3,gold));return}
+  if(age<0){for(let i=0;i<9;i++)alpha(1-i/9,()=>box(x,y-age*(j?255:174)+i*3,1.5,3,gold));return}
   const f=age/2.4;
   let a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,col+'7a');a.addColorStop(1,col+'00');
   alpha(1-f,()=>box(x-r,y-r,2*r,2*r,a));
@@ -122,7 +122,7 @@ const Cinema=(()=>{
    alpha(ease(u*6)*ease((1-u)*6),()=>{
     const lines=groups[n].split('\n'),lh=Math.min(28,176/lines.length);
     shine(240,122-lines.length*lh*.5,4,gold);
-    lines.forEach((l,i)=>text(l[0]==='@'?translate(l.slice(1))||l:l,139+(i-(lines.length-1)*.5)*lh+(1-u)*4,Math.min(lh*.85,i?19:14),i?cream:gold))
+    lines.forEach((l,i)=>text(l[0]==='@'?translate(l.slice(1))||l:l,139+(i-(lines.length-1)*.5)*lh+(1-u)*4,Math.min(lh*.85,i?19:14,l.length>26?13:19),i?cream:gold))
    });
    const x=480-clamp((t-15)/46)*560;for(let i=5;i>=0;i--)tile(x+i*13,241+Math.sin(t*3+i*.65)*2,12,i?colors[6-i]:cream,!i);
    if(t>59.3){alpha(ease((t-59.3)/1.15),()=>{sprite(berry,240,113,2.65,cream);sprite(star,239,115,1.5,ink);text(translate('bye'),161,14,cream)})}

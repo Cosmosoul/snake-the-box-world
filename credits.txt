@@ -3,7 +3,19 @@ Snake the Box
 Starberry Studio
 
 @design
-Cosmosoul
+Aton_sWen
+
+Robert Schumann
+Kinderszenen, Op. 15 No. 1
+Von fremden Ländern und Menschen
+
+Salamander Grand Piano
+Alexander Holm  ·  CC BY 3.0
+creativecommons.org/licenses/by/3.0/
+
+Fireworks 11
+DRAGON-STUDIO
+Pixabay
 
 @thanks
 @everyone
@@ -13,3 +25,12 @@ Cosmosoul
 
 Starberry Studio
 士塔啤梨工作室
+# Score: Leichte Stücke (1900), public domain, typeset by Ying-Chun Liu.
+# https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=354
+# Piano samples: Salamander Grand Piano, Alexander Holm.
+# https://github.com/Tonejs/audio/tree/master/salamander
+# https://creativecommons.org/licenses/by/3.0/
+# Pitched, filtered and mixed with reverb. Phrasing and repeats adapted to the film.
+# Fireworks 11 / DRAGON-STUDIO, edited for timing and mixed with EQ.
+# https://pixabay.com/sound-effects/fireworks-11-419030/
+# https://pixabay.com/service/license-summary/
