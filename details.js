@@ -87,7 +87,7 @@ function crtPass(canvas,screen,ui){
  precision highp float;
  varying vec2 uv;
  uniform sampler2D pic,overlay;
- uniform float uiBend, clock;
+ uniform float uiBend, clock, scan, pitch;
  uniform vec2 pixel;
  uniform float bend;
  void main(){
@@ -109,14 +109,14 @@ function crtPass(canvas,screen,ui){
     texture2D(pic,p+vec2(-offset.x,offset.y)).rgb+texture2D(pic,p+vec2(offset.x,-offset.y)).rgb;
   halo*=.25;
   // A fine beam at output resolution and a faint, curved lower-frequency raster.
-  float line=cos(gl_FragCoord.y*2.0943951+.34*sin(clock*1.9));
+  float line=cos(gl_FragCoord.y*6.2831853/pitch+.19*sin(clock*1.9));
   float sweep=fract(p.y+.087*clock);
   float beam=1.-smoothstep(.0,.085,abs(sweep-.5));
   float raster=cos(p.y*1.12/pixel.y-clock*.84);
   vec3 grille=cos(gl_FragCoord.x*2.0943951+vec3(0.,2.0943951,4.1887902));
   vec3 energy=mix(original,rgb,.65)*1.08+halo*halo*.14+halo*.038;
   float grain=1.-.44*smoothstep(.45,.88,dot(original,vec3(.27,.62,.11)));
-  energy*=vec3(.946+.026*beam)+grain*(vec3(.115*line+.033*raster)+grille*.04);
+  energy*=vec3(.965+.021*beam)+grain*grille*.029;
   float radius=dot(q,q);
   // The shoulder of the glass darkens before the edge of the video signal.
   vec2 axis=abs(q);
@@ -129,8 +129,12 @@ function crtPass(canvas,screen,ui){
   // Keep the glass raster, but soften the projection and fringing on text.
   vec2 h=uv*(1.0+uiBend*(.18*uv.yx*uv.yx+.045*uv*uv-.052));
   vec4 ink=texture2D(overlay,.5+.5*h);
-  float light=(1.-.11*smoothstep(.8,1.06,max(abs(h.x),abs(h.y))))*(1.+.05*line+.013*raster);
-  gl_FragColor=vec4(mix(base,ink.rgb*light,ink.a),1.);
+  float light=(1.-.11*smoothstep(.8,1.06,max(abs(h.x),abs(h.y))));
+  // Scan the final projected image once, in physical display pixels.
+  vec3 composite=mix(base,ink.rgb*light,ink.a);
+  float amount=scan*mix(grain,.53,ink.a);
+  composite*=1.+amount*(.24*line+.038*raster-.055);
+  gl_FragColor=vec4(composite,1.);
  }`]]){
   const f=gl.createShader(type);gl.shaderSource(f,src);gl.compileShader(f);gl.attachShader(program,f)
  }
@@ -148,9 +152,11 @@ function crtPass(canvas,screen,ui){
  }
  const timer=gl.getUniformLocation(program,'clock'),still=matchMedia('(prefers-reduced-motion: reduce)');
  const texel=gl.getUniformLocation(program,'pixel'),bend=gl.getUniformLocation(program,'bend');
- return (amount,curve)=>{
+ const scan=gl.getUniformLocation(program,'scan'),pitch=gl.getUniformLocation(program,'pitch');
+ return (amount,curve,lines=.62)=>{
   if(gl.isContextLost()){screen.hidden=true;return}
-  if(screen.width!==canvas.width||screen.height!==canvas.height){screen.width=canvas.width;screen.height=canvas.height;gl.viewport(0,0,canvas.width,canvas.height)}
+  if(screen.width!==ui.width||screen.height!==ui.height){screen.width=ui.width;screen.height=ui.height;gl.viewport(0,0,ui.width,ui.height)}
+  gl.uniform1f(scan,lines);gl.uniform1f(pitch,Math.max(3,Math.round(2.6*screen.height/Math.max(1,innerHeight))));
   gl.uniform1f(timer,still.matches?0:(performance.now()/1000)%1020);gl.uniform1f(uiBend,curve);gl.activeTexture(gl.TEXTURE1);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ui);gl.activeTexture(gl.TEXTURE0);
   gl.uniform2f(texel,1/canvas.width,1/canvas.height);gl.uniform1f(bend,amount);

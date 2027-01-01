@@ -110,7 +110,7 @@ const AUDIO = {
       this.sfxGain.connect(hp);hp.connect(lp);lp.connect(this.master);this.prepare();
     }catch(e){ console.warn('Audio init failed', e); }
   },
-  resume(){ this.init(); if(this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); },
+  resume(){ this.init(); if(this.ctx && !document.hidden && ['suspended','interrupted'].includes(this.ctx.state)) this.ctx.resume().catch(()=>{}); },
   setMusicVol(v){ Save.data.musicVol = v; Save.save(); if(this.musicGain){this.musicGain.gain.setTargetAtTime(this.inFilm?0:v,this.ctx.currentTime,.035);this.filmBus.gain.setTargetAtTime(v,this.ctx.currentTime,.035)} },
   setSfxVol(v){ Save.data.sfxVol = v; Save.save(); if(this.sfxGain) this.sfxGain.gain.setTargetAtTime(v,this.ctx.currentTime,.025); },
   bank:new Map(),voices:new Map(),last:new Map(),recent:new Map(),
@@ -198,14 +198,19 @@ const AUDIO = {
      [1,74,3,69,6,76,9,77,14,72],[1,71,6,67,8,69,11,74],[0,78,5,74,8,71,10,67,13,66],[2,64,5,67,9,73,12,76],
      [0,77,3,76,6,72,10,69,13,65],[2,64,4,67,9,71,14,67],[1,64,6,62,9,60,12,64],[2,61,5,64,10,70,14,73]];
     let n=0,at=ctx.currentTime+.08;
+    // Keep the beat index and pitch in one table so a fill can never
+    // schedule an oscillator with an undefined frequency.
+    const sparse={0:0,10:0},normal={0:0,3:12,7:7,10:0,14:10},fill={0:0,5:12,7:7,12:0};
     this.musicTimer=setInterval(()=>{
       if(ctx.state!=='running'||this.inFilm)return;
-      if(at<ctx.currentTime)at=ctx.currentTime+.015;
-      while(at<ctx.currentTime+.16){
+      if(at<ctx.currentTime)at=ctx.currentTime+.018;
+      while(at<ctx.currentTime+.30){
        const i=n%16,b=(n>>4)%16,cycle=Math.floor(n/256)%4,ch=harmony[b],a=lead[b],t=at+(i%2?.014:0);
+       at+=beat;n++;
        const space=cycle===2||this.scene==='map'||this.scene==='menu';
-       if((space?[0,10]:cycle===3?[0,5,7,12]:[0,3,7,10,14]).includes(i)){
-        const root=ch[0]+({0:0,3:12,7:7,10:0,14:b%2?10:12}[i]);
+       const bass=(space?sparse:cycle===3?fill:normal)[i];
+       if(bass!==undefined){
+        const root=ch[0]+(i===14&&b%2?12:bass);
         tone(root,t,i===0?.63:.34,.174,'triangle');tone(root-12,t,.32,.048)
        }
        if([0,6,11].includes(i))for(const note of ch.slice(1))tone(note,t+(note%5)*.005,i?.47:1.52,.037,'triangle');
@@ -218,7 +223,6 @@ const AUDIO = {
        if(!space&&[0,7,10].includes(i))tone(35,t,.24,.095);
        if(!space&&[4,12].includes(i))this.noise(t,.18,1050,.043,bus);
        if(i%2===0&&!space)this.noise(t,i===14?.17:.09,4630,i%4?.016:.008,bus);
-       at+=beat;n++;
       }
     },48)
   }

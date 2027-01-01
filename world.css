@@ -305,3 +305,32 @@ button:not(.mapButton,.square):hover,#resumeButton,#ok{background:#ffce80}
 #pauseButton:before{background:#ffdd96;box-shadow:10px 0 #ffdd96}
 @media(max-width:700px){#pauseButton:before{box-shadow:8px 0 #ffdd96}}
 #dialog.overwrite .modal-actions #cancel:focus-visible {outline:2px solid #ffcd7b}
+
+/* In glass mode the output shader owns the raster. */
+body.warped .crt{display:none}
+body:not(.warped) .crt{background:repeating-linear-gradient(0deg,rgba(5,3,18,calc(.29 * var(--scan,.62))) 0 1px,transparent 1px 3px)}
+body.page-frame:after{content:"";position:fixed;inset:0;z-index:1250;pointer-events:none;box-shadow:inset 0 0 0 4px #0e0a18,inset 0 0 0 6px #ae9060,inset 0 0 0 10px #3d3447}
+#pauseOverlay .modal-box{width:min(496px,95vw);padding:clamp(13px,3vh,24px);gap:clamp(8px,1.65vh,14px);max-height:92dvh}
+#pauseOverlay .languages{gap:7px}
+#pauseOverlay .choice{display:grid;grid-template-columns:38% minmax(0,1fr);align-items:center;gap:8px}
+#pauseOverlay .slider-row{grid-template-columns:38% minmax(0,1fr) 48px;gap:8px}
+#pauseOverlay .choice button{width:100%;padding:5px 6px;min-height:33px}
+#pauseOverlay .modal-box.choosing>:not(h2,.languages),#pauseOverlay .choosing .choice:not(.picked){display:none}
+#pauseOverlay .choosing #langList{max-height:min(320px,58vh);outline:1px solid #7d6f86;background:#211e36}
+#pauseOverlay .languageHeading{display:flex;align-items:center;gap:8px}
+#globe{width:20px;height:20px;flex-shrink:0}
+#pauseOverlay .choice,#pauseOverlay .slider-row{font-size:clamp(14px,2.35vh,18px)}
+#pauseOverlay .choice button,#langList button{font-size:clamp(14px,2.35vh,17px)}
+#pauseOverlay .modal-box>*{flex-shrink:0}
+@media(max-height:535px) and (min-width:645px){
+ #pauseOverlay .modal-box:not(.choosing){width:min(760px,94vw);display:grid;grid-template-columns:1fr 1fr;gap:8px 22px}
+ #pauseOverlay h2,#padHint,#pauseOverlay .modal-actions{grid-column:1/-1}
+ #pauseOverlay .languages{grid-row:2/5;grid-column:1}
+ #pauseOverlay .slider-row{grid-column:2;grid-template-columns:34% minmax(0,1fr) 40px}
+ #pauseOverlay .slider-row:has(#bend){grid-row:4}
+ #pauseOverlay .slider-row:has(#scan){grid-row:5}
+ #pauseOverlay label:has(#curve){grid-column:1;grid-row:5}
+ #pauseOverlay .modal-actions{display:flex;gap:7px}
+ #pauseOverlay .modal-actions button{flex-basis:100px}
+}
+@media(max-width:500px){#pauseOverlay .choice{grid-template-columns:36% minmax(0,1fr)}#pauseOverlay .choice button,#pauseOverlay .choice{font-size:15px}#globe{width:16px;height:16px}}

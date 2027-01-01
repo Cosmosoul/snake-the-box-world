@@ -12,9 +12,9 @@ const Cinema=(()=>{
  let script='',font='sans-serif';
  function config(s){script=s.replace(/^\uFEFF/,'').split(/\r?\n/).filter(x=>!x.trim().startsWith('#')).join('\n').trim()}
  config(window.CREDITS_TEXT||"Snake the Box\nStarberry Studio\n\n@design\nAton_sWen\n\nRobert Schumann\nKinderszenen, Op. 15 No. 1\nVon fremden Ländern und Menschen\n\nSalamander Grand Piano\nAlexander Holm  ·  CC BY 3.0\ncreativecommons.org/licenses/by/3.0/\n\nFireworks 11\nDRAGON-STUDIO\nPixabay\n\n@thanks\n@everyone\n\n@complete\n46 / 46\n\nStarberry Studio\n士塔啤梨工作室");
- if(!window.CREDITS_TEXT&&location.protocol!=='file:')fetch('credits.txt?v=930',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(s=>s&&config(s)).catch(()=>{});
- const sheet=document.createElement('canvas');sheet.width=960;sheet.height=540;
- const g=sheet.getContext('2d'),ink='#171423',gold='#ffcd58',cream='#fff0cd';
+ if(!window.CREDITS_TEXT&&location.protocol!=='file:')fetch('credits.txt?v=0940',{cache:'no-cache'}).then(r=>r.ok?r.text():'').then(s=>s&&config(s)).catch(()=>{});
+ let left=0,top=0,vw=480,vh=270;
+ let g;const ink='#171423',gold='#ffcd58',cream='#fff0cd';
  function box(x,y,w,h,c){g.fillStyle=c;g.fillRect(Math.round(x*2)*.5,Math.round(y*2)*.5,w,h)}
  function alpha(k,fn){g.save();g.globalAlpha*=clamp(k);fn();g.restore()}
  function sprite(a,x,y,z,col){a.forEach((r,j)=>[...r].forEach((p,i)=>{if(p!=='.')box(x+(i-a[0].length/2)*z,y+(j-a.length/2)*z,z+.1,z+.1,col||palette[p])}))}
@@ -27,16 +27,17 @@ const Cinema=(()=>{
   }
  }
  function text(s,y,z,col,max=415){
-  g.textBaseline='middle';g.textAlign='center';g.font=z+'px '+font;g.fillStyle=col;g.fillText(s,240,y,max)
+  g.textBaseline='middle';g.textAlign='center';g.font=z+'px '+font;g.fillStyle=col;g.fillText(s,240,y,Math.min(max,vw-30))
  }
+ function backdrop(color){box(left-2,top-2,vw+4,vh+4,color)}
  function logo(t){
-  box(0,0,480,270,'#ffefd2');
+  backdrop('#ffefd2');
   let u=ease((t-1.42)/.49),v=ease((t-1.92)/.79),y=140-v*38+S(clamp((t-1.37)/.42)*T)*4;
   const arrive=ease(t/.39);
   alpha(arrive,()=>sprite(berry,240,y+(1-arrive)*10,5));
   if(t<1.55){
-   const f=clamp((t-.2)/1.18),x=240-93*(1-f)**2,sy=-18+141*f*f;
-   for(let i=0;i<10;i++){let a=Math.max(0,f-i*.02);alpha((1-i/10)*.55,()=>box(239-93*(1-a)**2,-18+141*a*a,3,4,'#ef9220'))}
+   const f=clamp((t-.2)/1.18),x=240-93*(1-f)**2,sy=top-18+(141-top)*f*f;
+   for(let i=0;i<10;i++){let a=Math.max(0,f-i*.02);alpha((1-i/10)*.55,()=>box(239-93*(1-a)**2,top-18+(141-top)*a*a,3,4,'#ef9220'))}
    g.save();g.translate(x,sy);g.rotate((f-1)*T);sprite(star,0,0,4.1,"#db7321");sprite(star,0,0,3.5);g.restore()
   }
   alpha(u,()=>{sprite(berry,240,y,5,'#100f13');sprite(star,237.5,y+4,2.7,'#ffefd2')});
@@ -47,7 +48,7 @@ const Cinema=(()=>{
   alpha(ease((t-2.35)/.52),()=>type('STARBERRY STUDIO',240,159+6*(1-ease((t-2.35)/.52)),2.5,'#100f13'));
   alpha(ease((t-2.85)/.54),()=>text('士塔啤梨工作室',196,12,'#392536'));
   if(t>3.12&&t<4.25)alpha(S((t-3.12)*Math.PI/1.13),()=>shine(237,106,6,'#ffbf36'));
-  alpha(1-ease(t/.23)+ease((t-5.21)/.79),()=>box(0,0,480,270,'#080712'))
+  alpha(1-ease(t/.23)+ease((t-5.21)/.79),()=>backdrop('#080712'))
  }
  function tile(x,y,z,c,head=false){
   box(x-z/2,y-z/2,z,z,ink);box(x-z*.45,y-z*.45,z*.9,z*.9,c);
@@ -56,8 +57,9 @@ const Cinema=(()=>{
  }
  function petals(t,j){
   let age=t-4.82-j*.594;if(age<(j?-.37:-1.12)||age>2.4)return;
-  const x=[82,393,120,343,42,442,205,288,61,427,163,315,231][j],y=[75,122,184,53,142,60,38,212,45,171,80,78,99][j],r=43+hash(j)*44,col=colors[j%6];
-  if(age<0){for(let i=0;i<9;i++)alpha(1-i/9,()=>box(x,y-age*(j?255:174)+i*3,1.5,3,gold));return}
+  const homeX=[82,393,120,343,42,442,205,288,61,427,163,315,231][j],homeY=[75,122,184,53,142,60,38,212,45,171,80,78,99][j],r=43+hash(j)*44,col=colors[j%6];
+  const x=240+(homeX-240)*vw/480,y=135+(homeY-135)*vh/270;
+  if(age<0){for(let i=0;i<9;i++)alpha(1-i/9,()=>box(x,y-age*(j?255:174)*vh/270+i*3,1.5,3,gold));return}
   const f=age/2.4;
   let a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,col+'7a');a.addColorStop(1,col+'00');
   alpha(1-f,()=>box(x-r,y-r,2*r,2*r,a));
@@ -70,9 +72,9 @@ const Cinema=(()=>{
   }
  }
  function night(t){
-  let a=g.createRadialGradient(240,135,8,240,130,265);a.addColorStop(0,'#291740');a.addColorStop(1,'#060619');box(0,0,480,270,a);
-  for(let i=0;i<310;i++){
-   const x=hash(i+61)*480,y=(hash(i+913)*270+Math.pow(i%3+1,2)*t*.19)%270;
+  let a=g.createRadialGradient(240,135,8,240,130,Math.max(265,Math.hypot(vw,vh)*.48));a.addColorStop(0,'#291740');a.addColorStop(1,'#060619');backdrop(a);
+  for(let i=0;i<Math.min(1250,Math.ceil(310*vw*vh/129600));i++){
+   const x=left+hash(i+61)*vw,y=top+(hash(i+913)*vh+Math.pow(i%3+1,2)*t*.19)%vh;
    alpha(.53+.4*S(t*1.8+i),()=>i%24?box(x,y,1,1,'#bfb9e5'):shine(x,y,1.4,cream))
   }
  }
@@ -114,28 +116,34 @@ const Cinema=(()=>{
    alpha(f,()=>{type('SNAKE THE BOX',240,119+(1-f)*13,3.5,'#713553');type('SNAKE THE BOX',240,116+(1-f)*13,3.5,cream)});
    alpha(ease((t-7.85)/.65),()=>{text('46  /  46',173,23,gold);shine(169,172,3);shine(311,172,3);text(translate('complete'),201,12,cream)});
    const close=ease((t-12.85)/2.15);
-   for(let j=0;j<54;j++){let width=clamp(close*1.46-Math.abs(j-27)*.016)*241;box(0,j*5,width,5,'#05050d');box(480-width,j*5,width,5,'#05050d')}
+   for(let j=0;j<54;j++){
+    const width=clamp(close*1.46-Math.abs(j-27)*.016)*(vw/2+2),y=top+j*vh/54;
+    box(left-1,y-1,width,vh/54+2,'#05050d');box(left+vw+1-width,y-1,width,vh/54+2,'#05050d')
+   }
   }
   if(t>=15){
    const groups=script.split(/\n\s*\n/),slot=45/groups.length,n=Math.min(groups.length-1,Math.floor((t-15)/slot)),u=(t-15)/slot-n;
-   alpha(1-ease((t-15)/2),()=>box(0,0,480,270,'#05050d'));
+   alpha(1-ease((t-15)/2),()=>backdrop('#05050d'));
    alpha(ease(u*6)*ease((1-u)*6),()=>{
     const lines=groups[n].split('\n'),lh=Math.min(28,176/lines.length);
     shine(240,122-lines.length*lh*.5,4,gold);
     lines.forEach((l,i)=>text(l[0]==='@'?translate(l.slice(1))||l:l,139+(i-(lines.length-1)*.5)*lh+(1-u)*4,Math.min(lh*.85,i?19:14,l.length>26?13:19),i?cream:gold))
    });
-   const x=480-clamp((t-15)/46)*560;for(let i=5;i>=0;i--)tile(x+i*13,241+Math.sin(t*3+i*.65)*2,12,i?colors[6-i]:cream,!i);
+   const x=left+vw-clamp((t-15)/46)*(vw+80);for(let i=5;i>=0;i--)tile(x+i*13,top+vh-29+Math.sin(t*3+i*.65)*2,12,i?colors[6-i]:cream,!i);
    if(t>59.3){alpha(ease((t-59.3)/1.15),()=>{sprite(berry,240,113,2.65,cream);sprite(star,239,115,1.5,ink);text(translate('bye'),161,14,cream)})}
-   alpha(ease((t-62)/2),()=>box(0,0,480,270,'#05050d'))
+   alpha(ease((t-62)/2),()=>backdrop('#05050d'))
   }
  }
  function draw(ctx,mode,t,w,h,tr=Languages.t){
   font=getComputedStyle(document.body).fontFamily;
-  g.setTransform(2,0,0,2,0,0);g.imageSmoothingEnabled=false;
+  // Fit only the subject. Expand the stage itself into the overscan.
+  const z=Math.min(w/(mode==='intro'?295:385),h/270);
+  if(!Number.isFinite(z)||z<=0)return;
+  vw=w/z;vh=h/z;left=240-vw/2;top=135-vh/2;
+  g=ctx;g.save();g.setTransform(z,0,0,z,-left*z,-top*z);
+  g.imageSmoothingEnabled=false;
   if(mode==='intro')logo(t);else ending(t,tr);
-  let z=Math.min(w/480,h/270);
-  ctx.save();ctx.fillStyle=mode==='intro'&&t>.25&&t<5.2?'#ffefd2':'#080712';ctx.fillRect(0,0,w,h);
-  ctx.imageSmoothingEnabled=false;ctx.drawImage(sheet,(w-480*z)/2,(h-270*z)/2,480*z,270*z);ctx.restore()
+  g.restore()
  }
  return {draw,config}
 })();
