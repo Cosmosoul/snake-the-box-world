@@ -89,12 +89,7 @@ const Relics=(()=>{
     star(g,a[0]+(b[0]-a[0])*(p-j),a[1]+(b[1]-a[1])*(p-j),6,col)
    }
    if(open&&!has(q.links,i)){
-    if(i===0||has(q.links,i-1))rainbow(g,-200,-200,80,t)
-    const anim=flash?.type==='trial'&&flash.i+1===i||flash?.type==='seal'&&flash.i===3&&i===0
-    if(i&&!has(q.links,i-1)||anim){
-     g.save();g.translate(-160,-160);g.rotate(-i*Math.PI/2)
-     shutter(g,0,0,76,col,anim?flash.u:0);g.restore()
-    }
+    rainbow(g,-200,-200,80,t)
    }
    else{
     jewel(g,-160,-160,col,lit,1.83)
@@ -156,13 +151,47 @@ const Relics=(()=>{
    g.save();g.rotate(v.d*Math.PI/2)
    const lit=v.group?has(q.chests,i):has(q.feeds,i)
    rect(g,0,-3,25,6,game.linked(k)?'#91ffc8':colors[i])
-   if(!game.available(v))rect(g,15,-6,8,12,'#514957');else if(v.group)rect(g,15,-6,8,12,gold)
+   if(v.group)rect(g,15,-6,8,12,lit?'#afffcc':gold)
    else if(lit)rect(g,18,-4,5,8,'#afffcc')
    g.restore()
   }
-  rect(g,-8,-8,16,16,colors[i]);if(!game.released(q.chests,i))shutter(g,0,0,49,colors[i]);else if(has(q.chests,i))star(g,0,0,10)
+  rect(g,-8,-8,16,16,colors[i]);if(has(q.chests&q.feeds,i))star(g,0,0,10)
   g.restore()
  }
+ function rail(g,r,D,game,t){
+  const route=game.bearing(r),p=route?.port
+  if(!p)return
+  const color=route.home?'#89d7c8':'#eab76e'
+  const vx=p.x-r.x-3,vy=p.y-r.y-3
+  // Use inset stones on the last two squares of a path, never on puzzle cells.
+  g.save();g.translate(280,280);g.rotate(Math.atan2(vy,vx))
+  const f=(t%1840)/1840
+  for(let i=0;i<6;i++){
+   const x=74+24*i
+   for(const sign of [-1,1]){
+    rect(g,x,sign*22-3,13,5,'#151525')
+    rect(g,x+1,sign*22-3,11,2,'#896a58')
+    g.globalAlpha=.27+.73*Math.max(0,1-Math.abs(i-7*f+1)*.68)
+    rect(g,x+1,sign*22-3,11,4,color);g.globalAlpha=1
+   }
+  }
+  g.restore()
+ }
+ function switchback(g,x,y,kind,lit,col){
+  g.save();g.translate(x,y)
+  const c=lit?col:'#a38974'
+  if(kind){
+   rect(g,-13,-7,26,17,dark);rect(g,-10,-10,20,19,dark)
+   rect(g,-9,-7,18,5,c);rect(g,-10,0,20,7,c);rect(g,-2,-3,4,6,'#fce1a1')
+  }else{
+   trace(g,[[-12,10],[-12,-11],[11,-11],[11,10]],dark,7)
+   trace(g,[[-12,10],[-12,-11],[11,-11],[11,10]],c,3)
+   star(g,0,0,9,c)
+  }
+  if(lit){rect(g,-6,13,12,2,col);rect(g,-3,15,6,2,col)}
+  g.restore()
+ }
+
  function fixtures(g,r,D,game,t,flash){
   const q=game.q
   g.save();g.translate(r.x*80,r.y*80)
@@ -185,15 +214,19 @@ const Relics=(()=>{
   if(r===D.core){
    for(let i=0;i<4;i++){
     g.save();g.translate(280,280);g.rotate(i*Math.PI/2)
-    rect(g,-119,-119,238,5,'#868297')
-    rect(g,-198,-197,396,4,'#837558')
-    trace(g,[[0,0],[0,-220]],'#332c3a',9)
-    trace(g,[[0,0],[0,-220]],'#cead7d',3)
+    rect(g,-119,-119,238,3,'#65586b')
+    for(let j=-2;j<=2;j++)rect(g,j*80-3,-121,6,7,'#a38460')
+    rect(g,-199,-197,398,4,'#625267')
+    const col=colors[i],x=-179,y=-173
+    g.translate(x,y);g.rotate(-i*Math.PI/2)
+    switchback(g,-17,0,0,has(q.feeds,i),col)
+    switchback(g,17,0,1,has(q.chests,i),col)
     g.restore()
    }
-   if(q.chests===15)star(g,280,280,30+4*Math.sin(t*.005))
-   else for(let i=0;i<4;i++){g.save();g.translate(280,280);g.rotate(i*Math.PI/2);rect(g,-19,-19,17,17,has(q.chests,i)?colors[i]:dark);g.restore()}
+   if(game.complete)star(g,280,280,30+4*Math.sin(t*.005))
+   else for(let i=0;i<4;i++){g.save();g.translate(280,280);g.rotate(i*Math.PI/2);rect(g,-19,-19,17,17,has(q.chests&q.feeds,i)?colors[i]:dark);g.restore()}
   }
+  if(!r.walk&&r!==D.core)rail(g,r,D,game,t)
   if(r.cross&&q.started){
    const z=r.zone,mask=(q.traces>>(z*4))&15,ink=colors[z]
    if(r.court!=null){
@@ -214,21 +247,28 @@ const Relics=(()=>{
     jewel(g,280,280,ink,r.spoke,1.3)
    }
   }
-  if(r.court!=null){
-   const bits=q.traces>>(r.zone*4)&15
-   const district=D.districts[r.zone]
-   const index=[1,2,3].find(i=>!(bits&(1<<i)))
-   const target=has(q.seals,r.zone)?district.exit:index?district.groups[index].from:district.ring[4].entry
-   const a=SnakeEngine.point(target),vx=a.x-r.x-3,vy=a.y-r.y-3
-   const dx=Math.abs(vx)>3?Math.sign(vx):0,dy=dx?0:Math.sign(vy)
-   if(dx||dy){
-    g.save();g.translate(280,280);g.rotate(Math.atan2(dy,dx))
-    for(let j=0;j<4;j++){
-     const u=((t*.00064+j*.25)%1)
-     g.globalAlpha=Math.sin(u*Math.PI)*.88;rect(g,68+126*u,-4,7,8,gold)
+  if(r.walk||r.dock!=null){
+   const gallery=D.islands[r.zone].gallery,idx=gallery.indexOf(r)
+   for(const p of r.ports){
+    const k=SnakeEngine.K(p.x,p.y),v=D.seams[k]
+    if(!v)continue
+    const j=gallery.findIndex(u=>game.room(v)===u.id)
+    if(j<0)continue
+    const kind=Number(j>idx)
+    g.save();g.translate(280,280);g.rotate(Math.atan2(p.dy,p.dx))
+    const left=r.walk?0:39
+    rect(g,left,-4,201-left,8,'#272031')
+    rect(g,left,-1,201-left,2,'#8e6950')
+    if(q.normal)rect(g,195,-1,6,3,'#dabe75')
+    else{
+     const steps=Math.min(5,kind?5-idx:idx-1)
+     for(let d=0;d<steps;d++)rect(g,128-d*14,-4,4,8,'#ac875f')
+     g.translate(174,0);g.rotate(-Math.atan2(p.dy,p.dx))
+     switchback(g,0,0,kind,has(kind?q.chests:q.feeds,r.zone),colors[r.zone])
     }
     g.restore()
    }
+   if(r.walk)rail(g,r,D,game,t)
   }
   for(const p of r.ports){
    const k=SnakeEngine.K(p.x,p.y),lock=D.locks[k]
@@ -245,10 +285,6 @@ const Relics=(()=>{
     continue
    }
    if(lock.island!=null)continue
-   if(lock.mode==='after'){
-    if(q.normal)for(let i=0;i<7;i++)rect(g,x+15+7*i,y+60,6,5,'hsl('+i*49+',90%,67%)')
-    continue
-   }
    const lit=has(q.traces,lock.bit)
    jewel(g,x+40,y+40,colors[r.zone],lit,1.17)
    for(let j=0;j<=(lock.bit%4);j++)rect(g,x+37+(j-(lock.bit%4)/2)*9,y+62,6,4,lit?gold:colors[r.zone])
@@ -260,9 +296,8 @@ const Relics=(()=>{
   if(r.gate){
    const p=SnakeEngine.point(r.gate),x=(p.x-r.x)*80,y=(p.y-r.y)*80
    if(!game.open(r.gate))drawDoor(g,x,y,80,'',0)
-   if(r.dock===1){
-    jewel(g,x+40,y+40,colors[r.zone],has(q.feeds,r.zone),1.5)
-   }
+   const done=has(r.dock?q.chests:q.feeds,r.zone)
+   switchback(g,x+40-(p.x-r.x-3)*19,y+40-(p.y-r.y-3)*19,r.dock,done,colors[r.zone])
   }
   for(const p of r.ports){
    let k=SnakeEngine.K(p.x,p.y),v=D.docks[k]
@@ -270,7 +305,10 @@ const Relics=(()=>{
    const x=(p.x-r.x)*80,y=(p.y-r.y)*80,j=game.linked(k),i=j?D.docks[j].z:v.z
    if(!j)drawDoor(g,x,y,80,'',0)
    rect(g,x+13,y+13,54,6,colors[i]||gold)
-   if(j&&D.docks[j].group===1)chest(g,x+40,y+41,40)
+   if(j&&D.docks[j].z>=0){
+    const {group,z}=D.docks[j]
+    switchback(g,x+40,y+40,group,has(group?q.chests:q.feeds,z),colors[z])
+   }
   }
   if(r.trial||r.secret){
    rainbow(g,-1,(r.trial?8:3)*80,80,t)

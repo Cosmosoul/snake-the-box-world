@@ -1,5 +1,6 @@
 const D=require('../world-data'),V=require('../voyage'),{point,K,dxy}=require('../engine'),assert=require('node:assert')
 const paths=require('./v094-routes.json'),dirs='rdlu',names=V.directions
+const twins=new Set(["Z2.2", "Z2.4", "Z2.6", "Z2.8", "Z2.10", "Z2.11", "Z2.13", "Z2.15", "Z2.17", "Z2.19", "Z2.21", "Z2.22", "Z3.3", "Z3.7", "Z3.10", "Z3.13", "Z3.18", "Z3.22", "I0.1", "I0.3", "I0.7", "I0.10", "I0.12", "I1.1", "I1.3", "I1.7", "I1.10", "I1.12", "I2.1", "I2.3", "I2.7", "I2.10", "I2.12", "I3.1", "I3.3", "I3.7", "I3.10", "I3.12"])
 let g=new V(D)
 const tour=[]
 const note=part=>tour.push({part,p:''})
@@ -11,7 +12,7 @@ function reload(){
  return copy
 }
 const zoneLengths=D.sections.map(row=>row.reduce((n,r)=>n+paths[r.name].length+1,0))
-assert(zoneLengths.every(n=>n>=440&&n<=800))
+assert(zoneLengths.every(n=>n>=440&&n<=920))
 assert.equal(D.total,100)
 for(const [a,b] of Object.entries(D.seams))assert.equal(D.seams[b],a)
 assert.equal(Object.keys(D.way).length,0)
@@ -35,12 +36,14 @@ const at=()=>D.rooms[g.room(g.state.head)]
 
 function walk(p,part=''){
  tour.push({part,p})
- let old=g.state.head
+ let old=g.state.head,playerSize=1,shadowSize=1
  const events=new Set();let shadowPad=false,transfers=0,remounts=0,entered=false
  for(const c of p){
   const s=g.state
   if(at().spire&&D.circuits[at().atlas+'b'].some(k=>D.terrain[k].color==='purple'&&g.match(k)))shadowPad=true
   if(!g.move(names[dirs.indexOf(c)])||s.dead)throw Error([part,p,old,s.head,c,at().name,s.tail,s.dead].join(' '))
+  playerSize=Math.max(playerSize,g.len)
+  shadowSize=Math.max(shadowSize,1+(g.state.shadows[at().id]?.tail.length||0))
   if(at().atlas){
    const a=D.atlases[at().atlas]
    if(at().module)entered=true
@@ -75,10 +78,14 @@ function walk(p,part=''){
    }
   }
  }
+ if(twins.has(part)){
+  assert(playerSize>=3&&shadowSize>=2&&events.has('cut')&&events.has('push'),part)
+ }
  if(D.atlases[part]&&!part.startsWith('trial')){
   assert(entered&&events.has('world')&&g.active[part],part)
   if(part!=='Z3.0')assert(transfers,part)
   if(!['Z3.0','Z3.2','Z3.5'].includes(part))assert(remounts>0,part)
+  if(!['Z3.0','Z3.2'].includes(part))assert(events.has('bean')&&events.has('cut')&&playerSize>=3,part)
   if(part==='I0.8')assert(events.has('bomb'))
   if(part==='I1.8'){
    for(const e of ['cut','crumble','bean'])assert(events.has(e))
@@ -149,8 +156,10 @@ for(let z=0;z<4;z++){
  go(D.arrival);console.log('seal',z,g.state.steps)
 }
 note('trials')
-for(const [k,z] of Object.entries(D.gates)){
- for(const [t,v] of Object.entries(D.gates))assert.equal(g.pass(t),v<=z)
+const trialOrder=Object.entries(D.gates)
+if(process.env.REVERSE)trialOrder.reverse()
+for(const [k,z] of trialOrder){
+ for(const [t,v] of Object.entries(D.gates))assert(g.pass(t))
  go(k);walk(paths['trial'+z],'trial'+z);console.log('trial',z,g.q.links)
 }
 assert.equal(g.q.seals,15);assert.equal(g.q.links,15)
@@ -181,15 +190,25 @@ function macro(z,group){
  walk(p+dirs[aim].repeat(2),'dock '+z+' '+group)
  assert.equal(at().zone,z);assert.equal(at().dock,group)
 }
-for(let z=0;z<4;z++)for(let i=0;i<2;i++){
- for(const v of Object.values(D.docks))if(v.z>=0)assert.equal(g.available(v),v.z<z||v.z===z&&v.group<=i)
- macro(z,i)
+const order=process.env.REVERSE?[3,1,2,0]:[0,1,2,3]
+const scenic=!process.env.REVERSE&&!process.env.SHORT
+for(const z of order)for(const i of (process.env.REVERSE?[1,0]:[0,1])){
+ if(scenic&&z===0&&i===1){
+  note('crossing')
+  go(D.islands[z].other.gate)
+ }else macro(z,i)
  const r=at()
+ if(process.env.REVERSE&&i===1){
+  const base=D.islands[z].base
+  go(base.gate);go(r.gate)
+ }
  go(r.gate);walk(dirs[i?D.islands[z].two:D.islands[z].one]);lane(D.islands[z].route.slice(i?5:0,i?15:5))
  const last=at()
  walk(dirs[['1,0','0,1','-1,0','0,-1'].indexOf(String(last.out))],'walk back')
  assert.equal(r,at())
- const mouth=Object.keys(D.docks).find(k=>g.room(k)===r.id&&g.room(g.linked(k)||'blocked')===D.core.id)
+ if(scenic&&z===0&&i===0)continue
+ if(scenic&&z===0)go(K(D.islands[z].base.x+3,D.islands[z].base.y+3))
+ const mouth=Object.keys(D.docks).find(k=>g.room(k)===at().id&&g.room(g.linked(k)||'blocked')===D.core.id)
  go(mouth);walk(dirs[D.docks[mouth].d].repeat(2));assert.equal(at(),D.core)
  console.log('wing',z,g.q.feeds,g.q.chests,g.count)
 }

@@ -44,14 +44,14 @@ for(let z=0;z<4;z++){
  g.q.seals=mask
  for(const [k,i] of Object.entries(D.wingDoors))assert.equal(g.pass(k),i<=z)
  g.q.phase=2;g.q.seals=15;g.q.links=mask
- for(const [k,i] of Object.entries(D.gates))assert.equal(g.pass(k),i<=z)
+ for(const [k,i] of Object.entries(D.gates))assert(g.pass(k))
  g.q.phase=4;g.q.chests=g.q.feeds=mask
  for(const [k,s] of Object.entries(D.docks)){
   if(s.z<0)continue
   const {x,y}=require('../engine').point(D.axis),[dx,dy]=require('../engine').dxy[V.directions[s.d]]
   const box=(x-dx)+','+(y-dy)
   g.state.objects[box]={o:'box',world:{island:s.z}}
-  assert.equal(!!g.linked(k),s.z<z||s.z===z&&!s.group)
+  assert(g.linked(k))
   delete g.state.objects[box]
  }
 }

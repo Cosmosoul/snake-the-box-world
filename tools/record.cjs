@@ -21,9 +21,11 @@ const view=(full=false)=>{ms+=160;action(full?'wide':'map');ms+=2200;action('clo
 mark('工作室片头',0);mark('出发')
 for(const {part,p} of tour){
  if(/^zone/.test(part))mark(['Ⅰ  红砖','Ⅱ  传送','Ⅲ  影子','Ⅳ  世界箱'][part.at(-1)])
+ if(['Z2.2','Z2.11','Z3.5'].includes(part))mark(({'Z2.2':'双蛇断身','Z2.11':'借影成箱','Z3.5':'断身跨室染色'})[part])
  if(part==='Z0.17')mark('染色瓶',ms-460)
  if(part==='overview')view()
  if(['Z3.2','Z3.11','Z3.20','I0.8','I1.8','I2.8','I3.8'].includes(part))mark(({'Z3.2':'跨室运箱','Z3.11':'换向接驳','Z3.20':'三室接力','I0.8':'爆破与换轨','I1.8':'断尾与影子接力','I2.8':'染色与传送','I3.8':'最后的换轨'})[part])
+ if(part==='crossing'){mark('两岸长廊');view()}
  if(part==='trials'){mark('中央试炼');view(true)}
  if(part==='isles'){mark('世界重构',ms-2020);view(true)}
  if(part==='explore'){mark('二次探索');view(true)}
@@ -53,7 +55,7 @@ for(const {part,p} of tour){
      delay=64000+lengths.reduce((a,b)=>a+b,0)*1000+550
     }
    }else{
-    delay=({rebirth:2140,chest:3800,seal:7110,gem:1340,enter:550,rune:570})[type]||2100
+    delay=({rebirth:2140,chest:2060,feed:1200,seal:7110,gem:1340,enter:550,rune:570})[type]||2100
     if(type==='seal'||type==='chest')mark((type==='seal'?'神印 ':'宝箱 ')+(ev.i+1),ms-500)
    }
    until=ms+delay+150

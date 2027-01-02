@@ -23,23 +23,69 @@ class Voyage extends Engine{
   return a
  }
  released(mask,z){return z<=0||(mask&((1<<z)-1))===(1<<z)-1}
- available(socket){
-  if(socket.z<0)return true
-  return this.released(this.q.chests,socket.z)&&(!socket.group||this.awake(socket.z))
+ get complete(){return this.q.chests===15&&this.q.feeds===15}
+ // Follow physical edges between public rooms only. A suggested direction is
+ // never a move inside a puzzle. Mint is the way back to the axis.
+ bearing(r){
+  const D=this.data,q=this.q
+  if(!q.started||q.map||!(r.cross||r.dock!=null||r===D.core||r===D.seal))return null
+  const safe=u=>u&&(u.cross||u.dock!=null||u===D.core||u===D.seal)
+  const goals=new Map()
+  const offer=(k,home=false)=>goals.set(k,home)
+  if(q.phase===4){
+   for(const {base,other,gallery} of D.islands){
+    const z=base.zone
+    if(q.normal){
+     for(const u of gallery)for(const v of u.rifts||[])if(!bit(q.gems,v.star))offer(v.portal)
+    }else{
+     if(!bit(q.feeds,z))offer(base.gate)
+     if(!bit(q.chests,z))offer(other.gate)
+    }
+   }
+  }else if(r.court!=null){
+   const z=r.zone,d=D.districts[z],mask=q.traces>>(z*4)&15
+   if(bit(q.seals,z))offer(d.exit,true)
+   else if(mask===15)offer(d.ring[4].entry)
+   else for(let n=1;n<=3;n++)if(!(mask>>n&1))offer(d.groups[n].from)
+  }else if(q.seals===15){
+   if(r===D.seal)return null
+   offer(D.arrival,true)
+  }else{
+   const z=D.districts.findIndex((d,i)=>!bit(q.seals,i))
+   if(z>=0)offer(D.districts[z].groups[0].from)
+  }
+  const bfs=(targets,local)=>{
+   const queue=[[r,null]],seen=new Set([r.id])
+   for(const [u,first] of queue){
+    for(const [k,home] of targets)if(this.room(k)===u.id){
+     const p=first||u.ports.find(p=>K(p.x,p.y)===k)
+     return {port:p,goal:k,home}
+    }
+    for(const p of u.ports){
+     const k=K(p.x,p.y),v=D.seams[k]||(D.docks[k]&&this.linked(k))
+     if(!v||!this.open(k)||!this.open(v))continue
+     const b=D.rooms[this.room(v)]
+     if(!safe(b)||seen.has(b.id)||local&&b.zone!==r.zone)continue
+     seen.add(b.id);queue.push([b,first||p])
+    }
+   }
+  }
+  if(q.phase!==4)return bfs(goals,false)
+  if(r===D.core&&this.complete&&(!q.normal||this.count===100))return {goal:D.axis,home:true}
+  return (r!==D.core&&bfs(goals,true))||bfs(goals,false)||bfs(new Map([[D.axis,true]]),false)
  }
+
  linked(k){
   const sockets=this.data.docks,p=sockets[k]
-  if(!p||this.q.phase!==4||!this.available(p))return null
+  if(!p||this.q.phase!==4)return null
   const pos=this.positions(),u=pos[p.z],[dx,dy]=dxy[directions[p.d]]
   if(!u)return null
   for(const [j,v] of Object.entries(sockets)){
    const b=pos[v.z]
-   if(b&&this.available(v)&&b.x===u.x+dx&&b.y===u.y+dy&&v.d===(p.d+2)%4)return j
+   if(b&&b.x===u.x+dx&&b.y===u.y+dy&&v.d===(p.d+2)%4)return j
   }
   return null
  }
- need(z){return 1<<z}
- awake(z){return (this.q.feeds&this.need(z))===this.need(z)}
  neighbor(k,x,y){
   const p=point(k),dest=K(p.x+x,p.y+y),D=this.data
   if(D.mouths[k]?.dx===x&&D.mouths[k].dy===y)return this.connection(k)||"blocked"
@@ -58,18 +104,16 @@ class Voyage extends Engine{
   if(D.docks[k])return !!this.linked(k)
   const z=D.wingDoors[k]
   if(z!=null&&this.q.started&&!this.released(this.q.seals,z))return false
-  if(D.gates[k]!=null&&this.q.phase===2&&!this.released(this.q.links,D.gates[k]))return false
   if(this.q.started&&this.room(k)===D.hub&&!this.released(this.q.seals,2))return false
   if(!this.q.started&&this.room(k)===D.hub&&D.seams[k]&&this.room(D.seams[k])!==D.seal.id)return false
   const lock=D.locks[k]
   if(lock){
-   if(lock.mode==='after')return this.q.normal
    if(lock.mode==='home')return bit(this.q.seals,lock.z)
    if(lock.mode==='start')return this.released(this.q.seals,lock.bit>>2)&&(!bit(this.q.traces,lock.bit)||this.room(this.state.head)!==this.room(k))
    return this.room(this.state.head)!==this.room(k)
   }
   const r=D.rooms[this.room(k)]
-  if(r?.dock===1&&k===r.gate)return this.room(this.state.head)!==r.id||this.awake(r.zone)&&!bit(this.q.chests,r.zone)
+  if(r?.dock===1&&k===r.gate)return this.room(this.state.head)!==r.id||!bit(this.q.chests,r.zone)
   if(r?.dock===0&&k===r.gate)return this.room(this.state.head)!==r.id||!bit(this.q.feeds,r.zone)
   if(k===D.center)return false
   return this.exitLength(k)&&super.open(k)
@@ -155,11 +199,11 @@ class Voyage extends Engine{
    if(type==='gem'){if(!bit(q.gems,number))q.gems+=2**number;delete q.from}
    if(type==='gem'||type==='trial')jump(type==='gem'?D.secrets[number].portal:D.arrival,type,z)
    else this.event(type,k,{i:z})
-  }else if((z!=null&&q.phase===2&&this.released(q.links,z)&&!bit(q.links,z))||(hide&&q.normal&&!bit(q.gems,hide.star))){
+  }else if((z!=null&&q.phase===2&&!bit(q.links,z))||(hide&&q.normal&&!bit(q.gems,hide.star))){
    mark();q.from=k;log.portalEntry=true
    const dest=hide||D.trials[z]
    jump(dest.entry,'enter',dest.zone)
-  }else if(r===D.core&&s.head===D.axis&&q.chests===15&&(!q.normal||this.count===100&&!q.trueEnd)){
+  }else if(r===D.core&&s.head===D.axis&&this.complete&&(!q.normal||this.count===100&&!q.trueEnd)){
    mark()
    const truth=q.normal&&this.count===100
    if(truth)q.trueEnd=true

@@ -134,7 +134,7 @@ const Cinema=(()=>{
   const positions=game.positions(),map=[[D.core,0,0]];
   D.islands.forEach(({base,other,route},i)=>{
    const x=positions[i].x*7,y=positions[i].y*7;
-   for(const r of [base,other,...route])map.push([r,x+r.offset[0],y+r.offset[1]]);
+   for(const r of [base,other,...route,...D.islands[i].gallery.slice(1,-1)])map.push([r,x+r.offset[0],y+r.offset[1]]);
   });
   for(const [r,x,y] of map){
    const id=r.id;

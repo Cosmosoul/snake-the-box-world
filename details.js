@@ -265,11 +265,11 @@ function regionalWall(c,x,y,s,wallSet,cx,cy,z){
    if(cap){bar(0,0,80,3,'#fa600d');bar(8,0,24,2,'#ffbf45')}
   }
   if(z===5){
-   for(let u of [3,68]){
+   for(let u of (cap?[3,68]:[68])){
     bar(0,u,80,8,grout);bar(0,u,80,2,bevel);
-    for(let a of [5,69]){bar(a,u+2,5,4,'#854116');bar(a,u+2,4,2,edge)}
+    for(let a of [5]){bar(a,u+2,5,4,'#854116');bar(a,u+2,4,2,edge)}
    }
-   if(seed%4===0){bar(7,14,24,19,grout);for(let i=0;i<3;i++)bar(9,17+i*5,20,2,bevel)}
+   if(seed%7===0){bar(7,14,24,19,grout);for(let i=0;i<3;i++)bar(9,17+i*5,20,2,bevel)}
   }
   brickArt.set(id,cv)
  }
@@ -282,6 +282,7 @@ function finishTiles(c,D,r,game,s){
   const x=r.x+i,y=r.y+j,k=x+','+y;
   if(!game.floor.has(k)||D.terrain[k]||D.saves.includes(k)||D.arcs[k]||D.after[k])continue;
   c.save();c.translate(x*s,y*s);c.fillStyle=tint;c.globalAlpha=.21;c.fillRect(0,0,s,s);
+  if(((x*7^y*13)>>>0)%5!==0){c.restore();continue}
   c.fillStyle=light;c.globalAlpha=.13;
   if(z===1)c.fillRect(4,5,72,2);
   if(z===2){c.fillRect(7,64,3,6);c.fillRect(11,60,3,8)}

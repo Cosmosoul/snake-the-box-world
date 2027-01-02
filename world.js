@@ -5,7 +5,7 @@ const {t}=Languages;
 let D=window.SNAKE_WORLD;
 const {Engine,K,point,clone}=window.SnakeEngine;
 const $=q=>document.querySelector(q), canvas=$('#gameCanvas'), c=canvas.getContext('2d',{alpha:false}), mini=$('#miniMap'), big=$('#largeMap');
-const SAVE='snake-the-box-ouroboros-0942';
+const SAVE='snake-the-box-ouroboros-0943';
 let floor=new Set(D.floor),walls=new Set(D.walls);
 for(const r of Object.values(D.rooms)){
  r.mask=Array.from({length:r.size**2},(_,i)=>floor.has(K(r.x+i%r.size,r.y+Math.floor(i/r.size))))
@@ -153,7 +153,7 @@ function storyEvent(r){
  }
  const many=type==='chest',prize=many||type==='gem'
  if(type!=='gem'&&type!=='seal')celebrate(type==='trial'||many||q.seals===15&&type==='seal')
- const duration=reduced()?400:many?3520:type==='gem'?950:type==='seal'?6750:1790
+ const duration=reduced()?400:many?1820:type==='gem'?950:type==='seal'?6750:type==='feed'?920:1790
  cinematic={type,i,r,at:now,duration};lockUntil=now+duration
  if(prize){
   const num=many?15:1
@@ -170,7 +170,7 @@ function storyEvent(r){
 }
 function showRites(now){
  const e=cinematic,q=game.q,s=scale*CELL,age=e&&now-e.at
- if(e&&!e.chime&&age<e.duration&&age>({feed:880,chest:2650,trial:1040}[e.type]??Infinity)){
+ if(e&&!e.chime&&age<e.duration&&age>({trial:1040}[e.type]??Infinity)){
   e.chime=true;AUDIO.fx('door')
  }
  if(e&&age>=e.duration)cinematic=null
@@ -186,32 +186,12 @@ function showRites(now){
   }
   c.restore()
  }
- if(e&&(e.type==='feed'||e.type==='chest')&&age<e.duration&&!reduced()){
-  const chest=e.type==='chest',t=(age-(chest?1790:0))/1730
-  if(t>=0&&t<1){
-   const j=chest?e.i+1:e.i,col=tones[j]||'#ffc86b',p=game.positions()
-   const u=Math.min(H*.123,W*.125),k=smooth((t-.28)*2.8)
-   const n=j===4?-1:j
-   c.save();c.globalAlpha=smooth(t*6)*(1-smooth((t-.79)*5))
-   tileRect(c,0,0,W,H,'#0c091bdd')
-   c.translate(W/2,boardCenter);c.scale(1+t*.13,1+t*.13)
-   for(const i of [-1,0,1,2,3]){
-    const x=p[i].x*u,y=p[i].y*u
-    c.save();c.translate(x,y);c.scale(u/84,u/84)
-    if(i===-1){tileRect(c,-34,-34,68,68,'#56475d');flare(c,0,0,19,'#ffce77')}
-    else Relics.island(c,-40,-40,{color:D.color[i],world:{island:i}},D,game)
-    if(i===n){
-     c.strokeStyle=col;c.lineWidth=3;c.strokeRect(-38,-38,76,76)
-     Relics.shutter(c,0,0,78,col,k)
-     if(k>0&&k<1)for(const sign of [-1,1])flare(c,sign*34*k,0,Math.sin(k*Math.PI)*11)
-     if(!chest&&k>.75)Relics.chest(c,0,0,46)
-    }
-    c.restore()
-   }
-   c.restore()
-  }
+ if(e?.type==='feed'&&age<e.duration){
+  const u=age/e.duration
+  c.save();c.globalAlpha=Math.sin(Math.PI*u)
+  const p=point(e.r.end),x=W/2+s*(p.x-e.r.x-3),y=boardCenter+s*(p.y-e.r.y-3)
+  flare(c,x,y,s*(.3+smooth(u)*.67),tones[e.i]);c.restore()
  }
-
  if(current()!==D.seal)return
  const dest=$('#mapButton').getBoundingClientRect()
  for(let i=0;i<4;i++){
@@ -531,7 +511,7 @@ function medalsInFlight(now){
  }
 }
 const noise=n=>{const v=Math.sin(n*127.1+311.7)*43758.5453;return v-Math.floor(v)};
-const stars=Array.from({length:368},(_,i)=>({x:noise(i*3+1),y:noise(i*3+2),r:noise(i*3+3),b:noise(i+751)}));
+const stars=Array.from({length:176},(_,i)=>({x:noise(i*3+1),y:noise(i*3+2),r:noise(i*3+3),b:noise(i+751)}));
 let boardCenter=0;
 function resize(){
  travel=null;
@@ -614,6 +594,144 @@ function wordmark(){
  const width=Math.min(W*.85,635,Math.max(108,(space-17)*5.5),H*.78);
  logo.style.width=width+'px';logo.style.top=Math.max(3,(space-width*52/388)*.57)+'px'
 }
+// The painted strip is in sky coordinates. Never render it into the tile layer.
+let farBank
+function horizon(t){
+ const r=current(),q=game.q
+ if(lobby()||!r||q.map)return
+ const z=r===D.core||r===D.seal?4:r.zone
+ if(z==null)return
+ const w=Math.ceil(W/H*240),margin=Math.min(78,Math.floor((w-187)/2))
+ if(margin<24)return
+ const mask=z===4?(r===D.core?q.chests&q.feeds:q.seals):0,id=[w,z,mask].join('/')
+ if(!farBank||farBank.id!==id){
+  const cv=document.createElement('canvas');cv.width=w;cv.height=240
+  const b=cv.getContext('2d'),lamps=[]
+  const ink='#0a0819',night='#100e23'
+  const fill=(x,y,u,v,col)=>{b.fillStyle=col;b.fillRect(Math.round(x),Math.round(y),Math.round(u),Math.round(v))}
+  function line(x,y,u,v,col){
+   const n=Math.max(1,Math.ceil(Math.max(Math.abs(x-u),Math.abs(y-v))))
+   for(let j=0;j<=n;j++)fill(x+(u-x)*j/n,y+(v-y)*j/n,1,1,col)
+  }
+  function disc(x,y,r,col){
+   for(let i=-r;i<=r;i++){let h=Math.round(Math.sqrt(r*r-i*i));fill(x-h,y+i,1+h*2,1,col)}
+  }
+  function lamp(x,y){lamps.push([Math.round(x),Math.round(y)]);fill(x,y,1,2,'#b16b50')}
+  const x=Math.floor(margin*.53),y=[72,78,67,77,79][z]
+  const [pearl,belt,rock,dust]=[
+   ['#f6ba76','#a95857','#44263b','#2b1936'],
+   ['#9cdce2','#4787aa','#254766','#152444'],
+   ['#dfbbeb','#905b9d','#503461','#26193e'],
+   ['#efb260','#b7633e','#55303a','#261928'],
+   ['#c7deb1','#628e91','#315056','#162739']
+  ][z]
+  if(z===4){
+   // A pair of broken astrolabes. Each recovered quarter relights a separate arc.
+   for(let i=0;i<4;i++){
+    const px=i<2?x:w-x,py=i<2?89:147
+    for(let j=3;j<85;j++){
+     const a=(90*i+j)*Math.PI/180,lit=(mask>>i)&1
+     for(const d of [19,23,24,28]){
+      if(d===28&&j%7>1||d===19&&j>63)continue
+      fill(px+Math.cos(a)*d,py+Math.sin(a)*d,1,1,lit?(d===23?pearl:belt):rock)
+     }
+    }
+    if(i%2===0){disc(px,py,6,rock);disc(px-2,py-2,3,belt);line(px-16,py+7,px+16,py-7,belt)}
+   }
+  }else{
+   const rad=Math.min(17,Math.floor(margin*.29))
+   disc(x,y,rad,pearl)
+   if(z===2)disc(x+5,y-5,rad,'#1c1335')
+   else{
+    disc(x+1,y+2,rad-1,belt)
+    if(z===0)disc(x+4,y+4,rad-2,rock)
+    if(z===3){
+     for(let i=-11;i<=8;i+=5)fill(x-7,y+i,17,2,'#cf7a49')
+     line(x-26,y+11,x+26,y-11,pearl);line(x-19,y+10,x+27,y-10,rock)
+    }
+   }
+   for(const [a,h,u] of [[-37,5,29],[-23,4,10],[-10,13,30],[2,12,12],[19,13,9],[-28,18,32]]){
+    fill(x+a,y+h,u,1,dust)
+   }
+  }
+  function turret(p,h,a,spire){
+   fill(p-a,h,2*a+1,240-h,night);fill(p-a,h,2,240-h,dust)
+   fill(p-a-1,h,2*a+3,2,rock)
+   if(spire){
+    for(let k=1;k<=a*3+2;k++){
+     let d=a+1-Math.ceil(k/3)
+     fill(p-d,h-k,d*2+1,1,night);if(d>0)fill(p-d,h-k,1,1,rock)
+    }
+    const v=h-a*3-2
+    fill(p,v-9,1,10,dust);fill(p+1,v-9,6,3,rock);fill(p+6,v-8,4,2,rock)
+   }else for(let k=-a;k<=a;k+=4)fill(p+k,h-3,2,3,night)
+   lamp(p-1,h+6);if(a>5)lamp(p+2,h+6)
+  }
+  for(let side=0;side<2;side++){
+   const px=side?w-1:0,dir=side?-1:1
+   const bank=(d,h,u,v,col)=>fill(side?w-u-d:d,h,u,v,col)
+   for(let i=0;i<=margin+16;i++){
+    const a=i+(side?9:0)
+    let v=180+Math.floor(i*.69+Math.cos(a/6)*5+Math.sin(a/13)*11)
+    if(z===1) v=Math.min(v,174+Math.floor(i*.33))
+    if(v<240)bank(i,v,1,240-v,dust)
+    if(v<221)bank(i,v+19,1,221-v,night)
+   }
+   if(z===0||z===4){
+    turret(px+dir*8,side?133:166,5,false)
+    if(side)turret(px+dir*23,164,4,false)
+    const h=side?181:197
+    for(let k=0;k<Math.ceil(w/2-83);k+=23){
+     bank(k,h,23,4,rock);bank(k,h+1,23,1,dust)
+     bank(k,h+4,5,240-h,night);bank(k,h+4,1,240-h,rock)
+     for(let j=0;j<9;j++){
+      const n=14-Math.round(Math.sqrt(81-(9-j)**2))
+      for(let p of [k+j+5,k+22-j]){bank(p,h+4,1,n,night);bank(p,h+4+n,1,1,rock)}
+     }
+     bank(k,h-2,3,2,dust)
+     if(k===23)lamp(px+dir*k,h-3)
+    }
+   }
+   if(z===1){
+    for(const [k,h,a] of [[52,166,17],[4,136,31],[27,side?91:151,23],[-4,168,18]]){
+     for(let j=0;j<202-h;j++){
+      const d=Math.floor(j*a/(202-h)),s=Math.floor(j*.09)+Math.floor(j/19)%2
+      bank(k-d,h+j,d*2+1,1,j<13?belt:dust)
+      bank(k-d,h+j,d+s+1,1,j<18?pearl:j<33?belt:rock)
+      if(j>27)bank(k-s,h+j,s,1,dust)
+     }
+    }
+    bank(0,202,w/2-86,38,night)
+    for(const [i,h,u] of [[3,202,33],[16,204,28],[5,207,11],[13,210,6],[23,213,13],[6,222,9]])bank(i,h,u,1,rock)
+   }
+   if(z===2){
+    for(const [i,h,a] of [[37,191,4],[26,161,6],[9,123,8],[18,185,5],[1,173,5]])turret(px+dir*i,h+(side?-18:12),a,true)
+   }
+   if(z===3){
+    const h=side?98:144
+    for(let j=0;j<Math.ceil((207-h)/14);j++){
+     const v=h+14*j
+     line(px+dir*8,v,px+dir*17,v+14,rock);line(px+dir*17,v,px+dir*8,v+14,rock)
+    }
+    for(let p of [7,17])bank(p,h,2,240-h,night)
+    bank(0,h,margin*.76,4,night);bank(0,h,margin*.76,1,rock)
+    line(px,h-1,px+dir*11,h-22,rock);line(px+dir*11,h-22,px+dir*margin*.73,h,rock)
+    const d=Math.floor(margin*.61)
+    bank(d,h+4,1,24,dust);bank(d-3,h+27,7,7,night);bank(d-2,h+28,5,4,belt)
+    lamp(px+dir*d,h+29)
+   }
+   for(const [a,h,u] of [[0,207,12],[10,211,10],[18,222,16],[34,230,19],[50,236,32]])bank(a,h+side*4,u,40,ink)
+  }
+  farBank={cv,id,lamps}
+ }
+ c.save();c.imageSmoothingEnabled=false;c.drawImage(farBank.cv,0,0,W,H)
+ if(!reduced())for(const [x,y] of farBank.lamps){
+  c.globalAlpha=Math.max(0,Math.sin(t*.0014+x+y))*.58;c.fillStyle='#ffdc95'
+  c.fillRect(Math.round(x*W/w),Math.round(y*H/240),Math.ceil(W/w),Math.ceil(H/240))
+ }
+ c.restore()
+}
+
 const skyHues=['#35205c','#4a2173','#0b534d','#153a76','#6a233a','#61344a'];
 let haze;
 function background(t){
@@ -625,7 +743,7 @@ function background(t){
   for(const [x,y,r,col] of [[.48,.18,.75,skyHues[z]+'a1'],[.21,.75,.34,'#351d543f'],[.84,.4,.31,'#36297254']]){
    const g=f.createRadialGradient(w*x,h*y,0,w*x,h*y,r*Math.max(w,h));g.addColorStop(0,col);g.addColorStop(1,'#05041300');f.fillStyle=g;f.fillRect(0,0,w,h)
   }
-  for(let i=1;i<680;i++){
+  for(let i=1;i<176;i++){
    const x=noise(i*31)*w,y=(.84-x/w*.7+Math.sin(x/w*6)*.135+(noise(i*19)+noise(i*23)-1)*.29)*h;
    f.fillStyle=i%5?'#ccbeff26':'#fff1bc45';f.fillRect(x,y,.52,.52)
   }
@@ -645,7 +763,7 @@ function background(t){
    c.globalAlpha=.08+shimmer*.09;c.fillRect(x-2,y-2,5,5)
   }
  }
- c.globalAlpha=1
+ c.globalAlpha=1;horizon(t)
 }
 function drawWire(w){
  const a=w.source?game.match(w.source):game.active[w.id];c.save();c.lineWidth=a?3.2:2.3;c.lineJoin='round';c.lineCap='round';
@@ -935,11 +1053,21 @@ function paintRoom(r,dx,dy,now,rest){
  }
  const shadow=game.state.shadows[D.id(r.x,r.y)];
  if(shadow&&!shadow.dead&&!game.state.post){
-  c.save();c.globalAlpha=.78;c.shadowColor='#cd9cff';c.shadowBlur=10;
+  c.save();c.globalAlpha=.78;c.shadowColor='#cd9cff';c.shadowBlur=3;
   shadow.tail.forEach((k,i)=>{const p=point(k);drawBox(c,p.x*s,p.y*s,s,shadow.colors[i])});
   const q=point(shadow.head);drawBox(c,q.x*s,q.y*s,s,'purple',{eyes:true,facing:shadow.facing});
-  c.setLineDash([5,5]);c.strokeStyle='#e9ceff';c.lineWidth=2;
-  for(const k of [shadow.head,...shadow.tail]){const p=point(k);c.strokeRect(p.x*s+3,p.y*s+3,s-6,s-6)}c.restore()
+  // One violet rim down the length of the live shadow, broken at the cut.
+  c.globalAlpha=1;c.strokeStyle='#dbb5ff';c.lineWidth=3;c.beginPath()
+  const body=[shadow.head,...shadow.tail]
+  for(const [i,k] of body.entries()){
+   const p=point(k),x=p.x*s,y=p.y*s
+   const free=(dx,dy)=>![body[i-1],body[i+1]].includes(K(p.x+dx,p.y+dy))
+   if(free(1,0)){c.moveTo(x+s,y);c.lineTo(x+s,y+s)}
+   if(free(0,1)){c.moveTo(x,y+s);c.lineTo(x+s,y+s)}
+   if(free(-1,0)){c.moveTo(x,y);c.lineTo(x,y+s)}
+   if(free(0,-1)){c.moveTo(x,y);c.lineTo(x+s,y)}
+  }
+  c.stroke();c.restore()
  }
  const S=game.state,swallowed=S.dead&&S.cracks[S.head]===0,chain=swallowed?[]:[S.head,...S.tail],cm=new Map(chain.map((k,i)=>[k,i]));
  // The original red outline indicates every physically connected body tile.
@@ -1037,7 +1165,7 @@ function drawMap(cv,large){
   add(D.core,0,0,-1)
   D.islands.forEach(({base,other,route},i)=>{
    const x=pos[i].x*7,y=pos[i].y*7
-   for(const u of [base,other,...route,...(q.normal?D.islands[i].gallery.slice(1,-1):[])])add(u,x+u.offset[0],y+u.offset[1],i)
+   for(const u of [base,other,...route,...D.islands[i].gallery.slice(1,-1)])add(u,x+u.offset[0],y+u.offset[1],i)
   })
  }else{
   add(D.seal,0,0,-1)
@@ -1047,7 +1175,7 @@ function drawMap(cv,large){
   }
  }
  const focus=r.atlas?D.rooms[D.atlases[r.atlas].host]:r
- const actor=coords[focus.id]||nodes[0]
+ const actor=coords[focus.id]||nodes[0],bearing=game.bearing(r)
  const xs=nodes.map(v=>v.x),ys=nodes.map(v=>v.y)
  const lo=Math.min(...xs),up=Math.min(...ys),hi=Math.max(...xs),down=Math.max(...ys)
  const unit=Math.min(w/(hi-lo+(after?3:1.7)),h/(down-up+(after?3:1.7)))
@@ -1057,7 +1185,7 @@ function drawMap(cv,large){
   $('#minus').disabled=zoom<=1.01;$('#plus').disabled=zoom>=maxZoom-.01
   for(const [d,span] of [['x',hi-lo],['y',down-up]])pan[d]=Math.max(-span*unit*zoom/2,Math.min(span*unit*zoom/2,pan[d]))
  }
- const macro=!large&&after&&(r===D.core||r.dock!=null&&!q.normal)
+ const macro=!large&&after&&r===D.core
  const u=large?unit*(rebuilding?1:zoom):special?h*.88:macro?h/5.8:Math.min(w,h)/(r.cross?5.3:3.5)
  const ox=w/2+(large?(rebuilding?0:pan.x)-(lo+hi)/2*u:macro?0:-actor.x*u)
  const oy=h/2+(large?(rebuilding?0:pan.y)-(up+down)/2*u:macro?0:-actor.y*u)
@@ -1068,10 +1196,9 @@ function drawMap(cv,large){
    tileRect(g,x-u*.31,y-u*.31,u*.62,u*.62,'#282337')
    for(const [k,v] of Object.entries(D.docks))if(v.z===i){
     g.save();g.translate(x,y);g.rotate(v.d*Math.PI/2)
-    tileRect(g,u*.23,-u*.095,u*.28,u*.19,game.linked(k)?'#a4ffdd':!game.available(v)?'#514957':v.group?'#ffcc69':col);g.restore()
+    tileRect(g,u*.23,-u*.095,u*.28,u*.19,game.linked(k)?'#a4ffdd':v.group?'#ffcc69':col);g.restore()
    }
-   if(!game.released(q.chests,i))Relics.shutter(g,x,y,u*.74,col)
-   if(i===-1||Voyage.bit(q.chests,i))flare(g,x,y,u*.18)
+   if(i===-1||Voyage.bit(q.chests&q.feeds,i))flare(g,x,y,u*.18)
    if(i===(r.zone??-1))tileRect(g,x-4,y-4,8,8,'white')
   }
   return
@@ -1124,9 +1251,7 @@ function drawMap(cv,large){
    if(a.size===7)roomStamp(g,game,D,a,x-u*.38,y-u*.38,u*.76)
    else for(let v=0;v<a.size;v++)for(let b=0;b<a.size;b++)tileRect(g,x+u*(v/a.size-.5),y+u*(b/a.size-.5),u/a.size,u/a.size,a.mask[b*a.size+v]?'#514964':'#20192b')
   }
-  if(a.cross&&!a.walk&&a.court==null&&!a.spoke&&!a.name.startsWith('arch')&&Voyage.bit(q.traces,i*4)){
-   tileRect(g,x-u*.08,y-u*.08,u*.16,u*.16,'#84e5cd')
-  }
+
   if(!after&&q.links===15){
    const key=40+a.x/7+9*a.y/7
    if(D.atlas.cells[key]===a.id){
@@ -1134,12 +1259,12 @@ function drawMap(cv,large){
     if(D.atlas.goals.includes(key)){g.strokeStyle='#ffde88';g.lineWidth=2;g.strokeRect(x-u*.33,y-u*.33,u*.66,u*.66)}
    }
   }
-  if(a===D.seal||a===D.core&&q.chests===15)flare(g,x,y,u*.3)
+  if(a===D.seal||a===D.core&&game.complete)flare(g,x,y,u*.3)
   if(a.court===4)flare(g,x,y,u*.34,((q.traces>>(4*i))&15)===15?'#ffe891':'#b59e7e')
   if(a.cross&&!a.walk)for(const p of a.ports){
    const l=D.locks[K(p.x,p.y)]
    if(l?.mode==='start'||l?.mode==='home'&&Voyage.bit(q.seals,i)){
-    const lit=Voyage.bit(q.traces,l.bit)
+    const lit=l.mode==='home'?Voyage.bit(q.seals,i):Voyage.bit(q.traces,l.bit)
     const cx=x+p.dx*u*.42,cy=y+p.dy*u*.42
     if(l?.mode==='start'&&!game.released(q.seals,l.bit>>2))Relics.shutter(g,cx,cy,u*.54,col)
     else if(lit)flare(g,cx,cy,u*.19,'#94ffca')
@@ -1150,8 +1275,16 @@ function drawMap(cv,large){
     }
    }
   }
-  if(a.dock!=null&&!game.released(q.chests,i))Relics.shutter(g,x,y,u*.84,col)
-  else if(a.dock!=null||a.rifts){
+  if(a===r&&bearing?.port){
+   const p=bearing.port,mid=[x+p.dx*u*.56,y+p.dy*u*.56]
+   tileRect(g,mid[0]-u*.08,mid[1]-u*.08,u*.16,u*.16,bearing.home?'#89d7c8':'#ffda88')
+  }
+  if(a===D.seal&&q.phase===2&&u>12)for(const [k,z] of Object.entries(D.gates)){
+   if(!Voyage.bit(q.links,z)){
+    const p=point(k);Relics.portalMark(g,x+(p.x-3)*u*.12,y+(p.y-3)*u*.12,u*.16,now)
+   }
+  }
+  if(a.dock!=null||a.rifts){
    if(q.normal){
     for(const star of a.rifts||[])if(!Voyage.bit(q.gems,star.star)){
      const p=point(star.portal)
@@ -1632,7 +1765,7 @@ for(const b of document.querySelectorAll('[data-dir]')){
 for(const [id,set] of [['music','setMusicVol'],['sound','setSfxVol']])$('#'+id).oninput=()=>{AUDIO[set](Number($('#'+id).value)/100);track($('#'+id));$('#'+id+'Value').textContent=$('#'+id).value+'%'};
 function localize(){
  document.documentElement.lang=Languages.code;
- document.title=(Languages.code.startsWith('zh')?'Snake the Box · 蛇箱':'Snake the Box')+'  v0.9.4.2';
+ document.title=(Languages.code.startsWith('zh')?'Snake the Box · 蛇箱':'Snake the Box')+'  v0.9.4.3';
  canvas.setAttribute('aria-label',document.title);
  for(const [selector,k] of Object.entries({'.hud-panel:first-child span':'steps','.hud-panel:nth-child(2) span':'medals','#finishClose':'explore','.mapWindow h2':'atlas','#locate':'locate','#resumeButton':'resume','#restore':'restore','#titleButton':'title','#ok':'ok','#cancel':'cancel','#skip':'close','#language':'name'}))$(selector).textContent=t(k);
  for(const [sel,key] of [['#pauseButton','pause'],['#backstep','undo'],['#mapButton','map']])$(sel).setAttribute('aria-label',t(key));

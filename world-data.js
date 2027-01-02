@@ -84,14 +84,14 @@ function makeWorld(){
  const journeys={
   'Z3.0':[[22,'d','35 34 33 32','33r 32+r']],
   'Z3.2':[[22,'dr',load,'33b'],[43,'l','13 23 33','33+b']],
-  'Z3.5':[[23,'dr',load+' 13','23+g 23:g'],[42,'l',cross+' 42 32 22','33r']],
-  'Z3.11':[[22,'dr',load,'33r'],[43,'ld',turntable,'31+r']],
-  'Z3.16':[[23,'dr',load+' 13 32 31','31+b'],[44,'ld',turntable+' 43 44','33r 23:b']],
-  'Z3.20':[[23,'dr',load,'33r'],[43,'ldu',turntable,'32:g'],[42,'d','35 34 33','33+g']],
-  'I0.8':[[23,'dr',load+' 42 32 41 31 22','33r 43% 32b'],[44,'ld',turntable,'31+b']],
+  'Z3.5':[[23,"dr","33 34 35 43 53","33+g 53:g"],[42,"dl","51 41 31 21 11 52 42 32 22 12 43 33 23 13 44 34 24 55 45 35 25 15","12*r 44*b 35*g 32~2 43+b 25+p","34"]],
+  'Z3.11':[[22,"dr","21 31 41 12 22 32 42 13 33 43 53 14 24 34 54 15 25 35","32*b 33*o 43*r 35*g 12~2 22+o 32+b 43+p","54"],[43,"ld","13 23 33 34 35 32 31","31+r"]],
+  'Z3.16':[[23,"dr","33 34 35 43 53 32 31","31+b 43:b"],[44,"dl","51 41 31 21 11 42 12 53 43 33 23 13 54 44 34 24 14 45 35","41*o 11*g 23*b 14*r 24~2 42+o 14+r 54+p","12"]],
+  'Z3.20':[[23,"dr","11 41 12 22 32 42 52 13 23 33 43 53 24 34 35","12*g 52*r 35*b 33@42 22+g 32+r 43+p","32"],[43,"ldu","13 23 33 34 35 32 31","32:g"],[42,"d","35 34 33","33+g"]],
+  'I0.8':[[23,"dr","21 41 12 22 42 52 23 33 43 53 14 24 34 44 54 15 25 35 45 55","42*o 33*g 24*b 44*r 54% 25~2 23+b 24+p","53"],[44,"ld","13 23 33 34 35 32 31","31+o"]],
   'I1.8':[[24,'dr',load+' 32 22','35*b 34*r 32*g 23~2 22+r'],[43,'ld',turntable+' 24 41 51 52','35+g 34+p','52']],
-  'I2.8':[[22,'dr',load+' 13 12 11','11+r 33@12'],[43,'ld',turntable+' 43 44','33b 13:r']],
-  'I3.8':[[23,'ld',turntable,'31+o 13:o'],[43,'rdu',shuttle+' 22',''],[42,'d','35 34 33 32 42 43 44','33r']]
+  'I2.8':[[22,"dr","23 24 33 34 35 43 53 13 12 11","11+r 33@12 43:r"],[43,"dl","51 41 31 21 52 32 22 12 53 43 33 23 13 44 34 24 45 35 15","22*o 33*b 44*g 35*r 41@43 32~2 31+g 53+o 45+p","23"]],
+  'I3.8':[[23,"ld","13 23 33 34 35 32 31 24 41 51 52","35+o 13:o 34+p","52"],[43,"rdu","23 24 33 34 35 43 53 32 31 22",""],[42,"d","35 34 33 32 42 43","35*g 34*b 43*r 32~2 42+b"]],
  }
  function workshop(r,dir,plan){
   const turnKey=(u,x,y)=>{const [a,b]=turn(x-3,y-3,dir);return pos(u,a+3,b+3)}
@@ -247,17 +247,17 @@ function makeWorld(){
   const k=lip(core,z);docks[k]={z:-1,d:z}
   const route=[]
   const base=make(30,z*6,'mooring'+z,theme[z]),other=make(40,z*6,'crown'+z,theme[z])
-  const one=(z+2)%4,two=(one+3)%4
+  const one=(z+2)%4,two=(one+1)%4
   for(const [dock,d,group] of [[base,one,0],[other,two,1]]){
    dock.zone=z;dock.dock=group;dock.act='I';slab(dock,'...../...../...../...../.....')
    const mouth=lip(dock,(d+2)%4);docks[mouth]={z,d:(d+2)%4,group}
    const gate=lip(dock,d);dock.gate=gate;saves.push(pos(dock,3,3))
-   const steps=group?[3,3,3,0,0,1,1,1,2,2]:[0,0,1,2,2,3]
+   const steps=group?[1,1,1,0,0,3,3,3,2,2]:[0,0,1,2,2,3]
    let prev=gate,x=group?4:0,y=0
    for(let j=0;j<steps.length-1;j++){
     x+=vec[steps[j]][0];y+=vec[steps[j]][1]
     const i=route.length,r=make(32+x,6*z+y,'I'+z+'.'+i,theme[z])
-    Object.assign(r,{zone:z,rank:[1,3,6,7,11,12].includes(i)?3:0,act:'I',offset:turn(x-3,y+1,one)})
+    Object.assign(r,{zone:z,rank:[1,3,6,7,11,12].includes(i)?3:0,act:'I',offset:turn(group?x-4:x-3,group?y-3:y,one)})
     board(r,deck.isles[z][i],(one+steps[j])%4,(one+steps[j+1])%4)
     connect(prev,r.entry);prev=r.end;route.push(r)
     if(j===0||r.rank===3)saves.push(r.entry)
@@ -269,19 +269,15 @@ function makeWorld(){
   const gallery=[base]
   for(let n=0;n<5;n++){
    const hall=square(45+n,6*z,z,'promenade'+z+'.'+n)
-   slab(hall,'...../...../...../...../.....')
-   hall.act='I';hall.walk=true;hall.offset=turn(Math.min(n,3)-3,Number(n===4),one)
-   link(gallery.at(-1),hall,n===4?(one+1)%4:n?one:two)
+   hall.act='I';hall.walk=true;hall.offset=turn(-3+Math.max(0,n-2),-Math.min(3,n+1),one)
+   link(gallery.at(-1),hall,n<3?(one+3)%4:one)
    gallery.push(hall)
   }
   link(gallery.at(-1),other,one);gallery.push(other)
-  for(const [u,d] of [[base,two],[other,(one+2)%4]]){
-   locks[pos(u,3+vec[d][0]*3,3+vec[d][1]*3)]={mode:'after'}
-  }
   terms[route[2].end]={type:'feed',z}
   terms[route[11].end]={type:'chest',z}
-  base.offset=turn(-3,1,one)
-  other.offset=turn(1,1,one)
+  base.offset=turn(-3,0,one)
+  other.offset=turn(0,-3,one)
   islands.push({base,other,route,one,two,gallery})
   const pins=[[0,1,1],[1,5,1],[1,1,5],[2,4,2],[3,2,1],[3,4,5],[4,2,4],[5,1,1],[5,5,5],[6,5,2]]
   for(const [n,[h,x,y]] of pins.entries()){
@@ -291,6 +287,22 @@ function makeWorld(){
    const host=gallery[h]
    r.portal=pos(host,x,y);(host.rifts??=[]).push(r)
    secrets.push(r);terms[r.end]={type:'gem',z,number}
+  }
+  // Carve the arcade from its two actual bearings. Recesses become windows
+  // for the return portals. Nothing can appear on the central walking line.
+  for(const [n,hall] of gallery.slice(1,-1).entries()){
+   const alcoves=new Set()
+   for(const r of hall.rifts){
+    const [a,b]=dot(r.portal),x=a-hall.x-3,y=b-hall.y-3
+    for(let t=0;t<=Math.abs(x);t++)alcoves.add(pos(hall,3+t*Math.sign(x),3+y))
+    for(let t=0;t<=Math.abs(y);t++)alcoves.add(pos(hall,3+x,3+t*Math.sign(y)))
+   }
+   for(let x=-2;x<=2;x++)for(let y=-2;y<=2;y++){
+    const k=pos(hall,3+x,3+y)
+    const aisle=hall.ports.some(({dx,dy})=>x*dx+y*dy>=0&&Math.abs(x*dy-y*dx)<=(n%2?0:1))
+    if(aisle||alcoves.has(k)||Math.abs(x)+Math.abs(y)<=1)floor.add(k)
+    else floor.delete(k)
+   }
   }
 
  }
@@ -304,7 +316,7 @@ function makeWorld(){
  for(const r of Object.values(rooms))if(r===hub||r.act==='Z'&&Math.max(Math.abs(r.x),Math.abs(r.y))<=21)atlas.cells[site(r)]=r.id
  atlas.board=Array.from({length:9},(_,y)=>Array.from({length:9},(_,x)=>atlas.cells[y*9+x]?'.':' ').join(''))
  return {atlas,rooms,terrain,objects,circuits,shadows,zones,wires,links,saves,menu,start,floor:[...floor],walls,id,milestones,hub:lobby.id,center,arrival,axis,core,seal:hub,worldPieces,sections,trials,secrets,islands,gates,terms,entrances,docks,seams,way,color,wingDoors,
- total:100,version:942,districts,roads,runes,locks,crossroads,arches,exit:axis,arcs:{},after:{},medalSpots:{},mouths,atlases,bridges:new Set(),expanded:true,remix:true,pending:()=>secrets.map(r=>({k:r.portal})),makeWorld}
+ total:100,version:943,districts,roads,runes,locks,crossroads,arches,exit:axis,arcs:{},after:{},medalSpots:{},mouths,atlases,bridges:new Set(),expanded:true,remix:true,pending:()=>secrets.map(r=>({k:r.portal})),makeWorld}
 }
 const data=makeWorld()
 if(typeof module==='object')module.exports=data
