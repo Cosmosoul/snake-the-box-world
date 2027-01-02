@@ -120,17 +120,18 @@ const Cinema=(()=>{
   }
  }
  function night(t){
-  let a=g.createRadialGradient(240,135,8,240,130,Math.max(265,Math.hypot(vw,vh)*.48));a.addColorStop(0,'#291740');a.addColorStop(1,'#060619');backdrop(a);
-  for(let i=0;i<Math.min(1250,Math.ceil(310*vw*vh/129600));i++){
-   const x=left+hash(i+61)*vw,y=top+(hash(i+913)*vh+Math.pow(i%3+1,2)*t*.19)%vh;
-   alpha(.53+.4*S(t*1.8+i),()=>i%24?box(x,y,1,1,'#bfb9e5'):shine(x,y,1.4,cream))
+  backdrop('#080914')
+  for(let i=0;i<Math.min(200,Math.ceil(76*vw*vh/129600));i++){
+   const x=left+hash(i+61)*vw,y=top+hash(i+913)*vh
+   if(Math.abs(y-135)<55&&Math.abs(x-240)<143)continue
+   box(x,y,1,1,i%9?'#434659':'#928a88')
   }
  }
  // World space is measured in rooms. Keep the live room and the atlas on
  // the same camera, including when the final medal is inside a rift.
  function journey(D,anchor,game){
   const zones=['#dc543d','#ae77ed','#3bc091','#5aafff','#fd7529','#de9b41'];
-  const cells=[],xs=[],ys=[],stone=new Set(D.walls),paths=new Set(D.floor);
+  const cells=[],xs=[],ys=[],stone=new Set(D.walls),paths=new Set(D.floor)
   const positions=game.positions(),map=[[D.core,0,0]];
   D.islands.forEach(({base,other,route},i)=>{
    const x=positions[i].x*7,y=positions[i].y*7;
@@ -145,27 +146,30 @@ const Cinema=(()=>{
     if(D.bridges.has(key)||paths.has(key))ground.push([i,j]);
     else if(stone.has(key))pixels.push([i,j])
    }
-   cells.push({x,y,pixels,ground,c:zones[D.zones[id]]||zones[0],a:hash(cells.length)*3})
+   const quadrant=r===D.core?-1:r.zone
+   const target=quadrant===-1?[0,0]:[[-4,-4],[4,-4],[4,4],[-4,4]][quadrant]
+   cells.push({x,y,pixels,ground,c:zones[D.zones[id]]||zones[0],quadrant,
+    tx:target[0]+(r.offset?.[0]||0),ty:target[1]+(r.offset?.[1]||0)})
   }
   const lo=Math.min(...xs),hi=Math.max(...xs),up=Math.min(...ys),down=Math.max(...ys);
-  const points=Array.from({length:game.count},(_,i)=>map[1+(i*37)%(map.length-1)].slice(1));
-  return {cells,points,origin:[0,0],cx:(lo+hi)/2,cy:(up+down)/2,w:hi-lo+1,h:down-up+1}
+  return {cells,origin:[0,0],cx:(lo+hi)/2,cy:(up+down)/2,w:hi-lo+1,h:down-up+1}
  }
  function lift(t,live){
-  const {cells,points,origin,cx,cy,w,h}=live.map;
+  const {cells,origin,cx,cy,w,h}=live.map;
   const [ox,oy]=origin;
   const board=live.board(),unit=vw/board.w;
   const x=left+board.x*unit,y=top+board.y*unit;
   const motion=live.still?0:1;
-  const near=ease(t/1.18)*(1-ease((t-1.18)/1.6))*motion;
-  const zoom=ease((t-.94)/3.28);
-  const reach=ease((t-1.45)/2.85);
-  const size=Math.min(210/h,Math.min(vw*.84,246)/w);
+  const near=ease(t/.66)*(1-ease((t-.78)/1.17))*motion;
+  const zoom=ease((t-.66)/2.63);
+  const reach=ease((t-1.14)/2.12);
+  const size=Math.min(185/h,Math.min(vw*.80,255)/w);
   const side=board.side*unit,step=side*(1+near*.165)*Math.pow(size/side,zoom);
   const ax=mix(x,240+(ox-cx)*size,reach)-near*board.dx*unit*.48;
   const ay=mix(y,135+(oy-cy)*size,reach)-near*board.dy*unit*.48;
   const hx=ax+step*board.dx/board.side,hy=ay+step*board.dy/board.side;
-  const far=ease((t-1.38)/1.5),split=ease((t-4.36)/2.08);
+  const far=ease((t-1.7)/1.29);
+  const join=ease((t-3.44)/1.65),fade=ease((t-5.61)/1.03)
   if(far<1){
    g.save();g.imageSmoothingEnabled=true;g.translate(left,top);g.scale(unit,unit);live.sky();g.restore()
   }
@@ -175,18 +179,21 @@ const Cinema=(()=>{
    g.imageSmoothingEnabled=true;live.room();g.restore()
   };
   const liftOff=ease((t-2.22)/1.04);
-  if(t<6.44&&t>1.51){
-   const reveal=ease((t-1.51)/1.85);
+  if(t<6.64&&t>1.22){
+   const reveal=ease((t-1.22)/1.77);
    for(const cell of cells){
     const dx=cell.x-ox,dy=cell.y-oy,home=!dx&&!dy;
     const d=Math.hypot(dx,dy);
     const glow=home?liftOff:clamp(reveal*1.65-d*.037);
     if(glow<=0)continue;
     const xx=ax+dx*step,yy=ay+dy*step;
-    const px=xx+(xx-240)*split*2.6,py=yy+(yy-135)*split*2.6;
-    if(px<left-step||px>left+vw+step||py<top-step||py>top+vh+step)continue;
-    const u=step*.139;
-    g.save();g.translate(px,py);g.rotate(motion*split*cell.a);g.globalAlpha=glow*(1-split);
+    // The four real islands travel as rigid groups. Each stops on a
+    // separate beat. Their local topologies survive the final camera lift.
+    const q=cell.quadrant,lock=q<0?join:ease((t-3.39-q*.245)/.87)
+    const u=mix(step,11.8,join)
+    const px=mix(xx,240+cell.tx*11.8,lock),py=mix(yy,135+cell.ty*11.8,lock)
+    if(px<left-u||px>left+vw+u||py<top-u||py>top+vh+u)continue
+    g.save();g.translate(px,py);g.globalAlpha=glow*(1-fade);
     if(!cell.stamp){
      const stamp=cell.stamp=document.createElement('canvas');stamp.width=stamp.height=98;
      const f=stamp.getContext('2d');
@@ -202,58 +209,57 @@ const Cinema=(()=>{
       f.fillStyle='#fff7c14a';f.fillRect(x,y,14,1)
      }
     }
-    g.imageSmoothingEnabled=true;
-    g.drawImage(cell.stamp,-3.5*u,-3.5*u,7*u,7*u);
+    g.imageSmoothingEnabled=u<19
+    g.drawImage(cell.stamp,-u/2,-u/2,u,u)
+    if(lock>.94&&lock<1&&motion)box(-u/2,-u/2,u,u,'#ffe7ae62')
     g.restore()
    }
   }
   if(liftOff<1)alpha(1-liftOff,drawLocal);
-  // Let the glint start at the actual head, then carry it into the constellation.
-  if(t<2.85){
-   const q=ease((t-.12)/1.72);
-   alpha(S(q*Math.PI)*.8,()=>{
-    const r=step*(.08+q*.72);
-    g.strokeStyle=gold;g.lineWidth=.85;g.beginPath();g.arc(hx,hy,r,0,T);g.stroke();
-    for(let i=0;i<18;i++){
-     const a=i*T/18+q*.23,d=r*(1+hash(i)*.2);
-     shine(hx+d*C(a),hy+d*S(a),i%3?1:2.3,i%2?cream:gold)
+  // The gap through the axis becomes the way out. No circular particle wreath.
+  if(t>2.4&&t<6.65){
+   const length=clamp((t-4.85)*2.1),v=ease((t-4.92)/.57)
+   alpha((1-fade)*ease((t-2.4)/.51),()=>{
+    if(length>0){
+     box(239,135-90*length,2,180*length,gold)
+     box(240-90*length,134,180*length,2,cream)
     }
+    if(t<5.75)alpha(1-ease((t-5.51)/.24),()=>tile(mix(hx,240,join),mix(hy,135,join),6+v*6,cream,true))
    })
-  }
-  if(t>.55&&t<6.1)alpha(ease((t-.55)/1.3)*(1-ease((t-4.65)/1.36)),()=>{
-   const z=ease((t-4.15)/1.7);
-   shine(mix(hx,240,z),mix(hy,135,z),3.1+S(t*5),cream)
-  });
-  if(t>2.25&&t<8.9){
-   for(let i=0;i<points.length;i++){
-    const [mx,my]=points[i],u=ease((t-2.25-i*.017)/.47),rise=ease((t-3.6-i*.014)/1.7);
-    if(!u)continue;
-    const p=i*T/points.length+t*.51,d=106+S(t*2+i)*3,merge=ease((t-5.84-i*.028)/1.48);
-    const xx=mix(ax+(mx-ox)*step,240+C(p)*d,rise),yy=mix(ay+(my-oy)*step,135+S(p)*d,rise);
-    alpha(u*(1-merge),()=>shine(mix(xx,240,merge),mix(yy,95,merge),1.7,gold))
-   }
   }
  }
  function ending(t,translate,live){
-  if(t<8.9&&live)lift(t,live);else night(t);
- for(let j=0;j<13;j++){
-   petals(t,j);
-   if(j>=4){g.save();g.translate(480,0);g.scale(-1,1);petals(t-.16,j);g.restore()}
-   if(j>=7&&j<=11){g.save();g.translate(0,270);g.scale(1,-1);petals(t-.37,j);g.restore()}
-  }
-  if(t>5.7&&t<15){
-   let f=ease((t-5.7)/2);
-   for(let j=6;j>=0;j--){
-    const v=ease((t-5.7-.118*j)/1.36),a=(1-v)*T;
-    tile(240+(3-j)*21*v+C(a)*180*(1-v),83+(1-v)*(S(a)*112+49),20*v,j?colors[j-1]:cream,!j)
-   }
-   alpha(f,()=>{type('SNAKE THE BOX',240,119+(1-f)*13,3.5,'#713553');type('SNAKE THE BOX',240,116+(1-f)*13,3.5,cream)});
-   alpha(ease((t-7.85)/.65),()=>{text((live?.count??0)+'  /  100',173,23,gold);shine(169,172,3);shine(311,172,3);text(live?.truth?translate('complete'):Ouroboros.title(Languages.code),201,12,cream)});
-   const close=ease((t-12.85)/2.15);
-   for(let j=0;j<54;j++){
-    const width=clamp(close*1.46-Math.abs(j-27)*.016)*(vw/2+2),y=top+j*vh/54;
-    box(left-1,y-1,width,vh/54+2,'#05050d');box(left+vw+1-width,y-1,width,vh/54+2,'#05050d')
-   }
+  if(t<6.65&&live)lift(t,live);else night(t)
+  if(!live?.still)for(const j of [0,1,2,3,4,5,6,7,9,10,11])petals(t,j)
+  if(t>5.51&&t<15){
+   const rise=ease((t-5.51)/.93),exit=ease((t-11.88)/2.42)
+   // Twenty-five stones per shore, six groups of ten before the second trip.
+   const count=live?.count??0,earned=Math.min(count,Math.floor(Math.max(0,t-7.03)*59))
+   const wash=1-ease((t-12.21)/1.44)
+   alpha(rise*wash,()=>{
+    type('SNAKE THE BOX',240,114,3.35,'#80383a')
+    type('SNAKE THE BOX',240,111,3.35,cream)
+    for(let i=0;i<100;i++){
+     const x=240-74+(i%25)*6,y=150+Math.floor(i/25)*6
+     box(x,y,4,4,i>=earned?'#242639':earned-i<4?cream:'#de9441')
+    }
+    if(t>7.04)text(earned+' / 100',193,17,gold)
+    alpha(ease((t-8.91)/.37),()=>text(live?.truth?translate('complete'):Ouroboros.title(Languages.code),216,11,cream))
+   })
+   // The living head leaves the last boundary behind. On the true ending
+   // the coloured body stays in the world, one square at a time.
+   if(t<14.6)alpha(rise*(1-ease((t-13.95)/.65)),()=>{
+    const home=mix(240,291,rise),y=mix(135,72,rise)
+    for(let i=6;i>=0;i--){
+     const grow=i?ease((t-5.76-.093*i)/.28):1
+     if(!grow)continue
+     const leave=live?.truth&&i?0:exit
+     const dist=Math.round(leave*(vw*.58+96)/17)*17
+     const gone=live?.truth&&i?ease((t-11.65-.117*(6-i))/.48):0
+     if(gone<1)tile(home-i*17*rise+dist,y+gone*47,(12+rise*5)*grow*(1-gone),i?colors[i-1]:cream,!i)
+    }
+   })
+   if(t>14)alpha(ease(t-14),()=>backdrop('#090914'))
   }
   if(t>=15){
    const groups=script.replace(/@complete\n[^\n]*/, (live?.truth?'@complete':Ouroboros.title(Languages.code))+'\n'+live.count+' / 100').split(/\n\s*\n/),slot=44/groups.length,n=Math.min(groups.length-1,Math.floor((t-15)/slot)),u=clamp((t-15)/slot-n);
@@ -283,12 +289,11 @@ const Cinema=(()=>{
      }
      tile(240,85,14,cream,true)
     }else if(key==='@complete'){
-     for(let j=0;j<live.count;j++){
-      const a=T*j/live.count+t*.26,d=97+S(2*t+j)*2;
-      shine(240+C(a)*d,135+S(a)*d,1.2,j%3?gold:cream)
+     for(let j=0;j<10;j++)for(let i=0;i<10;i++){
+      const filled=j*10+i<live.count
+      box(220+i*4,64+j*4,3,3,filled?gold:'#373142')
      }
-     sprite(star,240,94,4);shine(237,90,3+S(t*3),cream)
-    }else shine(240,95,5,gold);
+    }else tile(240,95,17,cream,true)
     const lh=Math.min(26,96/lines.length);
     lines.forEach((l,i)=>{
      const s=l[0]==='@'?translate(l.slice(1))||l:l;
@@ -297,8 +302,6 @@ const Cinema=(()=>{
      text(s,156+(i-(lines.length-1)*.5)*lh,size,main?cream:i===2?'#b0acd2':gold,335)
     })
    });
-   const x=left+vw-clamp((t-15)/46)*(vw+80);
-   for(let i=5;i>=0;i--)tile(x+i*13,top+vh-29+S(t*3+i*.65)*2,12,i?colors[6-i]:cream,!i);
    if(t>58.4)alpha(ease((t-58.4)/1.45),()=>{
     sprite(berry,240,113,3.1,cream);sprite(star,238,115,1.7,ink);
     shine(238,115,2.2+S(t*4),gold);text(translate('bye'),164,16,cream)
@@ -319,4 +322,3 @@ const Cinema=(()=>{
  }
  return {draw,config,journey}
 })();
-

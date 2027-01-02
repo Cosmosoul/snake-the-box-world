@@ -57,14 +57,16 @@ function composeDisplay(screen,bend){
   }
  },{capture:true,passive:false});
  window.addEventListener('blur',()=>{active.clear();hovered=null});
+ window.addEventListener('keydown',()=>{hovered=null},true);
+ document.addEventListener('focusin',e=>{if(e.target!==hovered)hovered=null});
  document.addEventListener('pointerleave',()=>hovered=null);
  function paint(g,dpr,now){
   g.clearRect(0,0,g.canvas.width,g.canvas.height);
   g.save();g.setTransform(dpr,0,0,dpr,0,0);g.textBaseline='middle';g.textAlign='center';
   function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
-  function relief(x,y,w,h,face,depth=2){
-   rect(x+2,y+3,w,h,'#100d18');rect(x,y,w,h,'#f3eee2');rect(x+depth,y+depth,w-depth,h-depth,'#545261');
-   rect(x+depth,y+depth,w-2*depth,h-2*depth,face)
+  function pointer(x,cy){
+   rect(x,cy-5,10,10,'#fff0cd');rect(x+6,cy-3,2,4,'#211b25')
+   rect(x-6,cy,4,5,'#ed6350');rect(x-6,cy-6,4,4,'#d59048')
   }
   function render(el){
    if(!el||el.hidden||!el.getClientRects().length)return;
@@ -76,54 +78,59 @@ function composeDisplay(screen,bend){
     return
    }
    g.save();
-   if(el.classList.contains('overlay'))rect(x,y,w,h,'#02010bd5');
-   if(el.id==='langList'){rect(x,y,w,h,'#393449');g.beginPath();g.rect(x,y,w,h);g.clip()}
-   if(el.id==='message'&&el.closest('.manual')){rect(x,y,w,h,'#1d1d34');for(let i=1;i<6;i++)rect(x+14,y+i*(el.firstChild.offsetHeight)+10,w-28,1,'#373853')}
+   if(el.classList.contains('overlay'))rect(x,y,w,h,'#050710df')
+   if(el.id==='langList'){rect(x,y,w,h,'#111528');g.beginPath();g.rect(x,y,w,h);g.clip()}
    if(el.matches('button,.hud-panel,.modal-box,.mapWindow,.notification,kbd')){
     if(el.matches('#idle kbd')){
      const t=(now%2650)/2650;g.translate(cx,cy);g.rotate(t<.52?0:.103*Math.sin((t-.52)*Math.PI*4/.48)*Math.sin((t-.52)*Math.PI/.48));g.translate(-cx,-cy)
     }
-    const frame=el.matches('section,.hud-panel,.notification,.mapButton,.square');
-    const color=frame?'#211e36':el.matches('kbd')?'#f8e8cd':el.disabled?'#89869a':el===hovered?'#ffdf97':el.matches('#ok,#resumeButton')?'#ffce80':'#e8dbcb';
-    if(frame){
-     // Hand-cut, stepped silhouettes with short, stable brass inlays.
-     const plate=(dx,dy,p,fill)=>{
-      const a=Math.round(x)+dx+p,b=Math.round(y)+dy+p,l=Math.round(w)-2*p,m=Math.round(h)-2*p
-      rect(a+5,b,l-12,m,fill);rect(a+2,b+2,l-6,m-5,fill)
-      rect(a,b+5,l,m-12,fill);rect(a+4,b+m-5,l-8,3,fill)
-     }
-     plate(1,3,0,'#090713');plate(0,0,0,'#120f20')
-     plate(0,0,1,'#735256');plate(0,0,3,color)
-     rect(x+6,y+1,Math.min(33,w*.42),1,'#d8ac78')
-     rect(x+2,y+5,1,Math.min(9,h*.28),'#b97e57')
+    const current=el===(hovered?.getClientRects().length?hovered:document.activeElement)
+    if(el.matches('section,.notification')){
+     rect(x,y,w,h,'#15192a')
      if(el.matches('section')){
-      rect(x+w-25,y+h-3,18,1,'#bb8254')
-      rect(x+w-4,y+h-12,2,7,'#ab785a')
+      const header=el.querySelector('h2')
+      if(header?.getClientRects().length){
+       const a=header.getBoundingClientRect()
+       rect(x+16,a.bottom+4,w-32,1,'#333747')
+      }
      }
-    }else relief(x,y,w,h,color,2);
-    if(el.matches('.modal-box')){g.beginPath();g.rect(x+3,y+3,w-6,h-6);g.clip()}
-    if(el.matches(':focus-visible')){g.strokeStyle='#695636';g.strokeRect(x+4,y+4,w-8,h-8)}
+    }else if(el.matches('kbd')){
+     rect(x,y+2,w,h,'#896351');rect(x,y,w,h,'#f6dfb7')
+    }else if(el.matches('button')){
+     if(el.matches('.mapButton,.square')){
+      if(current)rect(x,y+h-2,w,2,'#ffc16b')
+     }else{
+      const primary=el.matches('#resumeButton,#ok')
+      const col=el.disabled?'#191d2b':current?'#404052':primary?'#713938':'#22273a'
+      rect(x,y,w,h,col)
+      if(current){
+       rect(x,y,3,h,'#ffc078')
+       if(el.closest('.modal-actions')&&w>154&&el.textContent.length*parseFloat(style.fontSize)<w-60)pointer(x+14,cy)
+      }
+      if(el.matches('[aria-selected=true]'))rect(x+w-10,cy-3,6,6,'#8fe8c6')
+     }
+    }
+    if(el.matches('.modal-box')){g.beginPath();g.rect(x,y,w,h);g.clip()}
    }
-   if(el.matches('button,input')&&el===document.activeElement){
-    g.lineWidth=3;g.strokeStyle='#172152';g.strokeRect(x-3,y-3,w+6,h+6);
-    g.lineWidth=2;g.strokeStyle='#ffce64';g.strokeRect(x-1,y-1,w+2,h+2)
-   }
-   if(el.id==='toast'){rect(x,y,w,h,'#ab9468');rect(x+1,y+1,w-2,h-2,'#181426')}
+   if(el.id==='toast')rect(x,y,w,h,'#111523')
+   if(el.id==='coin')g.imageSmoothingEnabled=false
    if(el.id==='pauseButton'){rect(cx-8,cy-9,6,18,'#ffdd96');rect(cx+2,cy-9,6,18,'#ffdd96')}
    else if(el instanceof HTMLCanvasElement){if(el.id==='logo')g.imageSmoothingEnabled=false;g.drawImage(el,x,y,w,h)}
    else if(el.type==='checkbox'){
-    rect(x,y,w,h,'#51505b');rect(x+2,y+2,w-3,h-3,'#efeee8');if(el.checked)rect(x+5,y+5,w-10,h-10,'#24746c')
+    rect(x,cy-7,w,14,'#363d51')
+    rect(el.checked?x+w-12:x,cy-7,12,14,el.checked?'#87dcb7':'#b8b1ae')
+    if(el===document.activeElement)rect(x,cy+10,w,2,'#ffca78')
    }else if(el.type==='range'){
-    const pos=(w-16)*(el.value-el.min)/(el.max-el.min);
-    rect(x,y,w,h,'#665f73');rect(x,y,pos+8,h,'#7dcbbd');relief(x+pos,cy-10,16,20,'#ffda91')
+    const pos=(w-12)*(el.value-el.min)/(el.max-el.min)
+    rect(x,cy-2,w,4,'#363d51');rect(x,cy-2,pos+6,4,el.disabled?'#5a5f6c':'#98d9bb')
+    rect(x+pos,cy-7,12,14,el===document.activeElement?'#ffd078':el.disabled?'#7b7b8b':'#f5e3c7')
    }else{
     for(const node of el.childNodes){
      if(node.nodeType===1){render(node);continue}
      if(node.nodeType!==3||!node.data.trim())continue;
      const fontSize=parseFloat(style.fontSize);
      g.font=style.fontSize+' '+style.fontFamily;
-     g.fillStyle=el.disabled?'#42414b':style.color;
-     if(el.id==='logo'){g.shadowColor='#ad90ff66';g.shadowBlur=10}
+     g.fillStyle=el.disabled?'#85899b':style.color
      const range=document.createRange();
      for(const line of node.data.split(/\n/)){
       if(!line.trim())continue;
@@ -143,7 +150,7 @@ function composeDisplay(screen,bend){
    }
    if(el.id==='langList'){
     const k=el.clientHeight/el.scrollHeight;
-    rect(x+w-10,y,10,h,'#3a354a');rect(x+w-9,y+el.scrollTop*k,8,h*k,'#ffd77a')
+    rect(x+w-4,y+el.scrollTop*k,3,h*k,'#ffd77a')
    }
    g.restore()
   }

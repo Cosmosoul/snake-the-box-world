@@ -1,12 +1,15 @@
+// The medal is a piece of the lock. The square hole stays legible at HUD size.
 function medal(g,x,y,d){
- g.save();g.translate(x,y);g.scale(d/80,d/80);g.lineWidth=3;g.lineJoin='round';g.strokeStyle='#160d13';
- for(let i of [-1,1]){
-  g.beginPath();g.moveTo(i*8,0);g.lineTo(i*23,34);g.lineTo(i*12,30);g.lineTo(i*6,36);g.lineTo(0,3);g.closePath();g.fillStyle='#b33a48';g.fill();g.stroke()
+ const art=['.....kkkkkk.....','...kkwwwwwwkk...','..kwyyyyyyyyyk..','.kwyyooooooyyyk.','.kwyooyyyyoooyk.','kwyoyykkkkoyyyyk','kwyoykwwwwkoyyok','kwyoykwyywkoyyok','kyyoykwwwykoyook','kyyoyoikkiooyook','.kyyoooiiooyook.','.kooyyyyyyyoook.','..koooyyyooook..','..krkkkkkkkkrk..','.krrrk....krrrk.','.krkkr....rkkrk.','..k..........k..']
+ const ink={k:'#1b1422',w:'#fff6cc',y:'#ffcd61',o:'#c27133',r:'#ce4439',i:'#4e2733'}
+ const u=d/21
+ g.save();g.translate(x-u*8,y-u*9)
+ for(const [j,row] of art.entries())for(let i=0;i<row.length;){
+  const col=ink[row[i]],start=i++
+  while(row[i]===row[start])i++
+  if(col){g.fillStyle=col;g.fillRect(Math.round(start*u),Math.round(j*u),Math.round(i*u)-Math.round(start*u),Math.round((j+1)*u)-Math.round(j*u))}
  }
- for(const [r,col] of [[24,'#8f5719'],[21,'#f4cc6c'],[16,'#af7526']]){
-  g.fillStyle=col;g.beginPath();g.arc(0,-7,r,0,Math.PI*2);g.fill();if(r===24)g.stroke()
- }
- g.fillStyle='#ffeb9a';g.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2;g.lineTo(Math.cos(a)*(i%2?7:15),-7+Math.sin(a)*(i%2?7:15))}g.fill();g.restore()
+ g.restore()
 }
 // One stencil ink for all five floor markings. The dark lip sits inside the stone.
 const stencils={
@@ -26,17 +29,27 @@ function menuTile(g,x,y,s,kind,available){
  g.restore()
 }
 function glowPad(g,x,y,s,t,returning=false){
- g.save();g.translate(x+s/2,y+s/2);
- const color=returning?'#ffcd7f':'#8dfae2';
- g.strokeStyle=color;g.shadowColor=color;g.shadowBlur=14;g.lineWidth=3;g.globalAlpha=.76+.2*Math.sin(t*.004);
- g.strokeRect(-32,-32,64,64);g.rotate(Math.PI/4);g.strokeRect(-12,-12,24,24);g.fillStyle=color;g.fillRect(-5,-5,10,10);g.restore()
+ const color=returning?'#ffcd7f':'#89edce'
+ g.save();g.translate(x+s/2,y+s/2)
+ g.fillStyle='#24675e';g.globalAlpha=.46;g.fillRect(-33,-33,66,66)
+ g.globalAlpha=1;g.fillStyle=color
+ for(let i=0;i<4;i++){
+  g.fillRect(-33,-33,19,4);g.fillRect(-33,-29,4,15);g.rotate(Math.PI/2)
+ }
+ for(const [j,row] of stencils.load.entries())for(let i=0;i<7;i++)if(row[i]==='1')g.fillRect(i*4-14,j*4-14,4,4)
+ g.restore()
 }
 function rainbow(g,x,y,s,t){
- g.save();g.translate(x+s/2,y+s/2);g.rotate(t*.001);
- g.fillStyle='#0e0a26';g.beginPath();g.arc(0,0,31,0,7);g.fill();
- for(let i=0;i<32;i++){g.strokeStyle=g.shadowColor='hsl('+i*11.25+',86%,68%)';g.lineWidth=4;g.shadowBlur=6;
-  g.beginPath();g.arc(0,0,29,i*Math.PI/16,(i+1.1)*Math.PI/16);g.stroke()}
- g.rotate(-t*.003);g.fillStyle='#fff1ba';g.fillRect(-6,-6,12,12);g.restore()
+ const cols=['#ff6d76','#ff9a4d','#ffe075','#9ce685','#4cd7c4','#7d9dff','#b881f6','#ef82ce']
+ const n=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.floor(t/175)%8
+ g.save();g.translate(x+s/2,y+s/2)
+ g.fillStyle='#100f20';g.fillRect(-28,-32,56,64);g.fillRect(-32,-28,64,56)
+ for(let j=0;j<4;j++){
+  g.fillStyle=cols[(n+j*2)%8];g.fillRect(-24,-30,24,5)
+  g.fillStyle=cols[(n+j*2+1)%8];g.fillRect(0,-30,24,5);g.fillRect(23,-26,4,4)
+  g.rotate(Math.PI/2)
+ }
+ g.fillStyle='#ffe7ac';g.fillRect(-5,-5,10,10);g.restore()
 }
 const atlasInk=['#fff2d3','#ffa75d','#6ecbff','#c18af5'];
 // The stamp and the navigation inset read the same persistent room.

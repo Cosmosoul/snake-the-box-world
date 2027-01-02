@@ -15,11 +15,9 @@ const Relics=(()=>{
  }
  function jewel(g,x,y,c,lit,size=1){
   g.save();g.translate(x,y);g.scale(size,size)
-  for(const [w,col] of [[16,dark],[13,lit?'#fff3b3':'#9c6743'],[10,dark],[7,lit?c:'#403349']]){
-   for(let j=-w;j<w;j+=2)rect(g,-w+Math.abs(j),j,2*(w-Math.abs(j)),2,col)
-  }
-  if(lit){rect(g,-4,-4,5,5,'#fff4bd');rect(g,0,-7,2,3,'white')}
-  else rect(g,-2,-2,4,4,c)
+  rect(g,-11,-11,22,23,'#151324');rect(g,-8,-8,16,16,lit?c:'#494052')
+  rect(g,-7,-7,lit?10:4,3,lit?'#fff4c7':c)
+  if(!lit)rect(g,-3,-3,6,6,dark)
   g.restore()
  }
  function shutter(g,x,y,s,hue,open=0){
@@ -70,76 +68,107 @@ const Relics=(()=>{
   g.restore()
  }
 
+ // Steel bow, cast brass body and four sliding dogs. All coordinates are
+ // measured from the one impassable square of the central room.
  function seal(g,q,t,flash){
-  if(flash?.type==='seal'&&flash.f<.485)q={...q,seals:q.seals&~(1<<flash.i)}
-  const open=q.seals===15
+  const struck=flash?.type==='seal',ms=struck?flash.ms-2660:9999
+  const mask=struck&&ms<0?q.seals&~(1<<flash.i):q.seals
+  const open=mask===15
+  const ink='#130f20',brass='#e79539',sand='#ffdb7d',shade='#9e482a'
   for(let i=0;i<4;i++){
-   g.save();g.rotate(i*Math.PI/2);g.lineJoin='miter'
-   const lit=has(q.seals,i),col=colors[i],path=[[-38,-38],[-91,-38],[-91,-91],[-136,-91],[-136,-136],[-160,-136],[-160,-160]]
-   trace(g,path,'#21192b',13);trace(g,path,'#674052',7)
-   for(let j=1;j<path.length;j++){
-    const a=path[j-1],b=path[j]
-    const f=lit?1:j%2?.52:.72
-    const end=b.map((v,l)=>Math.round(a[l]+f*(v-a[l])))
-    trace(g,[a,end],lit?col:'#bc875e',4)
-    if(!lit)rect(g,end[0]-3,end[1]-3,6,6,col)
+   const lit=has(mask,i),col=colors[i]
+   g.save();g.rotate(i*Math.PI/2)
+   // The deliberately interrupted circuit fills from the corner inwards.
+   const tx=[-32,0,-32,-24][i],ty=[0,-32,-24,-32][i]
+   const wire=[[-160,-160],[-160,-120],[-96,-120],[-96,-48],[tx,-48],[tx,ty]]
+   const sweep=struck&&flash.i===i?(ms+570)/480:1
+   for(let j=0;j<5;j++){
+    const a=wire[j],b=wire[j+1],p=clamp(sweep*5-j)
+    const part=v=>[a,a.map((u,k)=>u+(b[k]-u)*v)]
+    trace(g,[a,b],ink,9);trace(g,part(lit?1:.71),lit?col:'#927058',4)
+    if(struck&&flash.i===i&&p>0&&ms<140){
+     const line=part(p);trace(g,line,ms<0?col:sand,5)
+     if(p<1)rect(g,line[1][0]-5,line[1][1]-5,10,10,'#fff9d9')
+    }
    }
-   if(lit){
-    let p=(t*.003+i)%6,j=Math.floor(p),a=path[j],b=path[j+1]
-    star(g,a[0]+(b[0]-a[0])*(p-j),a[1]+(b[1]-a[1])*(p-j),6,col)
-   }
-   if(open&&!has(q.links,i)){
-    rainbow(g,-200,-200,80,t)
-   }
+   if(open&&!has(q.links,i))rainbow(g,-200,-200,80,t)
    else{
-    jewel(g,-160,-160,col,lit,1.83)
-    if(!lit)for(let j=0;j<=i;j++)rect(g,-163+9*(j-i/2),-127,6,5,col)
+    jewel(g,-160,-160,col,lit,1.9)
+    if(!lit)for(let j=0;j<=i;j++)rect(g,-163+9*(j-i/2),-129,6,5,col)
    }
    g.restore()
   }
-  if(open){star(g,0,0,26+Math.sin(t*.003)*3);return}
-  // Layered brass, ivory and enamel on a four-pixel grid.
-  const shackle=[[-25,-8],[-25,-36],[-21,-36],[-21,-42],[-15,-42],[-15,-47],[15,-47],[15,-42],[21,-42],[21,-36],[25,-36],[25,-8]]
-  for(const [w,col] of [[24,'#180f24'],[16,'#99512d'],[11,'#f5ac47'],[5,'#fff1ac']])trace(g,shackle,col,w)
-  function plate(w,y,h,b,c){
-   rect(g,-w+b,y,2*(w-b),h,c);rect(g,-w,y+b,2*w,h-b*2,c)
-  }
-  plate(49,-21,69,9,'#170f24');plate(44,-17,60,6,'#904329')
-  plate(44,-17,53,6,'#ffcf62');plate(39,-12,45,5,'#d78132')
-  rect(g,-37,-16,74,5,'#fff3b3');rect(g,-39,29,78,4,'#ed9d3d')
+  if(open&&ms>590){star(g,0,0,21);return}
+  const drop=open?Math.floor(31*smooth((ms-145)/400)):0
+  g.save();g.translate(0,drop)
+  if(open)g.globalAlpha*=1-smooth((ms-240)/340)
+  const draw=(x,y,w,h,c)=>rect(g,x*4,y*4,w*4,h*4,c)
+  const bow=open?Math.floor(6*smooth((ms-48)/165)):0
+  g.save();g.translate(0,-4*bow)
+  // Flat facets, no vector outline. The left foot stays in its socket.
+  draw(-7,-10,14,12,ink);draw(-5,-12,10,2,ink)
+  draw(-6,-9,12,7,'#7b8092');draw(-4,-11,8,2,'#b9c2c8')
+  draw(-5,-10,10,2,'#e7e6d5');draw(-6,-8,2,6,'#b9c2c8')
+  draw(4,-9,1,6,'#c5c6c2');draw(-4,-8,8,7,ink)
+  draw(-3,-7,6,6,'#353041')
+  if(bow){draw(3,-3,4,4,ink);draw(4,-3,2,3,'#a4aabb');draw(-7,-3,4,9,ink);draw(-6,-3,2,9,'#bec5ca')}
+  g.restore()
+  draw(-11,-3,22,13,ink);draw(-10,-4,20,15,ink)
+  draw(-10,-2,20,11,shade);draw(-9,-3,18,13,shade)
+  draw(-9,-3,18,11,brass);draw(-8,-3,16,2,sand)
+  draw(-7,-3,5,1,'#fffae0');draw(-9,-1,1,7,sand);draw(8,-1,1,9,'#c4682e')
+  // The square keyway has the same bent profile as a cut tail.
+  draw(-3,0,6,6,sand);draw(-3,-1,6,6,ink);draw(-1,4,2,3,ink);draw(-1,6,4,2,ink)
+  draw(-2,0,4,2,'#493344');draw(-2,0,1,1,'#ebc170');draw(1,0,1,1,'#ebc170')
   for(let i=0;i<4;i++){
-   const x=i===0||i===3?-32:32,y=i<2?-6:23
-   if(!has(q.seals,i))jewel(g,x,y,colors[i],false,.85)
-   else{
-    rect(g,x-9,y-8,18,17,dark);rect(g,x-6,y-5,12,10,'#492534')
-    trace(g,[[x-7,y+5],[x,y-2],[x+3,y+2],[x+10,y-9]],colors[i],2)
+   const side=i===0||i===3?-1:1,y=i<2?0:6
+   g.save();g.scale(side,1)
+   draw(5,y-2,6,5,ink);draw(6,y-1,4,3,'#59303a')
+   if(!has(mask,i)){
+    if(struck&&i===flash.i&&ms>-195)g.translate(-4*Math.floor(1.9*smooth((ms+195)/180)),0)
+    draw(6,y-2,6,5,ink);draw(6,y-1,5,3,colors[i]);draw(7,y-1,3,1,sand)
+    if(struck&&i===flash.i&&ms>-90)draw(6,y-1,5,3,'#fff4d5')
    }
-
+   g.restore()
   }
-  jewel(g,0,9,gold,true,1.48)
-  rect(g,-7,2,14,11,dark);rect(g,-4,-1,8,23,dark);rect(g,-6,18,12,5,dark)
-  rect(g,-25,-16,12,4,'#fffbee');star(g,25,-16,5+4*Math.sin(t*.004))
+  g.restore()
+ }
+ function dog(g,i,dt){
+  // The ejected piece is exactly the silhouette and enamel of the missing pin.
+  const dir=i===0||i===3?-1:1,fall=Math.max(0,dt-.065)
+  g.save();g.translate(dir*(32+fall*162),(i<2?0:24)-fall*104+fall*fall*393)
+  g.rotate(dir*Math.floor(fall*13)*Math.PI/8);g.globalAlpha*=1-smooth((fall-.37)/.34)
+  rect(g,-12,-10,24,20,dark);rect(g,-10,-6,20,12,colors[i]);rect(g,-6,-6,12,4,'#ffdb7d');g.restore()
  }
  function portalMark(g,x,y,r,t){
-  g.save();g.translate(x,y);g.rotate(t*.001)
-  g.beginPath();g.arc(0,0,r*1.25,0,7);g.fillStyle='#110d24';g.fill()
-  g.lineWidth=Math.max(1.8,r*.42)
-  for(let j=0;j<12;j++){
-   g.strokeStyle='hsl('+j*30+',98%,69%)'
-   g.beginPath();g.arc(0,0,r*.82,j*Math.PI/6,(j+1.1)*Math.PI/6);g.stroke()
-  }
-  star(g,0,0,r*.41,'white');g.restore()
+  g.save();g.translate(x,y);g.scale(r/27,r/27)
+  rainbow(g,-40,-40,80,t);g.restore()
  }
 
  function chest(g,x,y,s,f=0){
-  g.save();g.translate(x,y);g.scale(s/80,s/80)
-  rect(g,-35,-6,70,34,dark);rect(g,-30,-2,60,25,'#944326')
-  for(const u of [-26,19])rect(g,u,0,7,23,gold)
-  rect(g,-30,18,60,5,'#ec8536')
-  if(f)rect(g,-30,-6-16*f,60,20*f,'#fff7a3')
-  g.translate(0,-16*f)
-  rect(g,-35,-25,70,22,dark);rect(g,-30,-21,60,14,'#dd6734')
-  rect(g,-30,-21,60,5,gold);rect(g,-9,-10,18,17,dark);rect(g,-6,-7,12,10,gold)
+  g.save();g.translate(x,y);g.scale(s/20,s/20)
+  const ink='#140f1f',edge='#ffda76',iron='#af5530',red='#bc4331',rim='#f47a39'
+  const block=(x,y,w,h,col)=>rect(g,x,y,w,h,col)
+  if(s<26){block(-9,-6,18,13,ink);block(-8,-5,16,4,edge);block(-8,0,16,6,rim);block(-2,-2,4,5,edge);g.restore();return}
+  const rise=Math.round(smooth((f-.15)/.55)*6)
+  const top=-7-rise+(f>.65&&f<.86?-1:0)
+  block(-9,6,18,3,ink)
+  // Lid rotates back around a fixed hinge. Its lining replaces the wood.
+  block(-9,top,18,8-top,ink);block(-7,top-1,14,2,ink)
+  block(-8,top+1,16,7,red);block(-7,top,14,2,rim)
+  for(let x of [-7,5]){block(x,top+1,2,6,edge);block(x,top+4,2,3,iron)}
+  if(rise){
+   block(-8,top+3,16,-top-2,iron);block(-7,top+4,14,-top-3,'#421e31')
+   block(-6,top+5,12,1,'#23162a');block(-8,-2,16,4,ink)
+   if(f<.95){block(-7,-3,14,4,edge);block(-6,-3,12,2,'#fffbd9')}
+  }
+  block(-8,1,16,6,red);block(-8,1,16,1,rim);block(-8,6,16,1,'#7f2c2b')
+  for(let x of [-7,5]){block(x,1,2,6,iron);block(x,1,2,4,edge)}
+  block(-8,0,16,1,iron)
+  if(!rise)block(-8,-2,16,1,edge)
+  const latch=Math.round(smooth(f/.23)*3)
+  block(-3,-3-latch-rise,6,7,ink);block(-2,-2-latch-rise,4,5,edge)
+  block(-1,-1-latch-rise,2,2,ink);block(0,0-latch-rise,1,2,ink)
   g.restore()
  }
  function island(g,x,y,o,D,game){
@@ -332,7 +361,7 @@ const Relics=(()=>{
   }
   if(r.end&&D.terms[r.end]){
    const p=SnakeEngine.point(r.end),x=(p.x-r.x)*80,y=(p.y-r.y)*80,type=D.terms[r.end].type
-   if(type==='chest')chest(g,x+40,y+40,75,has(q.chests,r.zone)?1:0)
+   if(type==='chest'){if(flash?.type!=='chest')chest(g,x+40,y+40,75,has(q.chests,r.zone)?1:0)}
    else if(type==='gem')medal(g,x+40,y+40,68)
    else if(type==='trial')rainbow(g,x,y,80,t)
    else star(g,x+40,y+40,20,colors[r.zone])
@@ -343,21 +372,24 @@ const Relics=(()=>{
   rect(g,0,0,w,h,'#110f21')
   const F=smooth((age-450)/1250),u=Math.min(w,h)/9.1*(.32+.68*smooth((age-600)/1040))
   g.save();g.translate(w/2,h/2)
-  if(age<1360)g.translate(6*Math.sin(age*.089)*(1-F),5*Math.cos(age*.063)*(1-F))
+  for(const at of [268,765]){
+   const frame=Math.floor((age-at)/32)
+   if(frame>=0&&frame<5)g.translate([0,-2,1,0,0][frame],[7,-3,2,1,-1][frame])
+  }
   for(let row=-13;row<=13;row++)for(let col=-13;col<=13;col++){
    const k=(row+4)*9+col+4,cell=Voyage.board[row+4]?.[col+4]
    const keep=cell==='.'||cell==='#'
-   const n=(row*17+col*65+900)%23/23
+   const n=clamp((13-Math.max(Math.abs(row),Math.abs(col)))/10)
    const drop=keep?0:clamp((age-280-n*560)/770)
    const cellRoom=rooms[col+','+row],r=cellRoom?.act==='Z'||cellRoom?.name==='seal'?cellRoom:null
    if((!r||drop>=1||F>=1)&&!keep)continue
    const x=col*u*(1+.13*F),y=row*u*(1+.13*F)
-   g.save();g.translate(x,y+h*drop**2);g.rotate(drop*(n-.5)*3)
+   g.save();g.translate(x,y+h*drop**2);g.rotate(drop*(col<0?-1:1)*(.3+n))
    if(r&&F<1){
     g.globalAlpha=(1-F)*(1-drop)
     rect(g,-u*.45,-u*.45,u*.9,u*.9,colors[r.zone]||gold)
     for(let j=0;j<7;j++)for(let i=0;i<7;i++)if(r.mask?.[i+7*j])rect(g,(i-3.5)*u*.125,(j-3.5)*u*.125,u*.13,u*.13,'#2b233c')
-    if(drop>0)for(let i=0;i<9;i++)rect(g,u*(n-.5)*i*drop,u*(i%3-1)*drop*2,u*.11,u*.12,colors[r.zone]||gold)
+    if(drop>0)for(let i=0;i<3;i++)rect(g,u*(i-1)*drop*.8,u*(i%3-1)*drop*2,u*.11,u*.12,colors[r.zone]||gold)
    }
    if(keep){
     g.globalAlpha=F
@@ -384,5 +416,5 @@ const Relics=(()=>{
   }
   g.restore()
  }
- return {shutter,relayMap,portalMark,star,trace,chest,fixtures,island,fold,colors,clamp,smooth,rect}
+ return {dog,shutter,relayMap,portalMark,star,trace,chest,fixtures,island,fold,colors,clamp,smooth,rect}
 })()

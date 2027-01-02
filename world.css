@@ -340,11 +340,38 @@ body.folding .mapWindow{width:min(92vw,100vh);height:min(92vh,100vw);padding:5px
 body.folding #mapOverlay{pointer-events:none}
 body.folding #touchControls{z-index:30}
 @media(pointer:coarse){body.folding .mapWindow{height:min(72vh,95vw)}}
-/* The flat renderer keeps the same stepped, slightly uneven edge as the CRT. */
-.modal-box,.mapWindow,.notification,.hud-panel,.square,.mapButton{
- border-color:#a48065 #654955 #574052 #987554;
- background:linear-gradient(100deg,#292238,#201d32 44%,#211e36);
- border-radius:4px 7px 5px 6px;
- box-shadow:inset 0 0 0 2px #161222,inset 2px 3px #473348,2px 4px #090714;
+
+/* Open counters, solid type, a single lit edge for the active control. */
+.hud-panel,.square,.mapButton,.mapButton canvas,.modal-box,.mapWindow,.notification,#toast,#langList,#message,
+button:not(.mapButton,.square),#pauseOverlay .choosing #langList{
+ border-color:transparent!important;border-radius:0!important;box-shadow:none!important;outline:none;
+ text-shadow:none
 }
-button:not(.mapButton,.square){border-radius:4px 5px 4px 3px}
+.hud-panel,.square,.mapButton,.mapButton canvas{background:transparent!important;color:#cdc6b8}
+.hud-panel:first-child b,.mapButton span{color:#fff2d6}
+.hud-panel b,#length,#collected{color:#ffcb76}
+#quota{color:#bab5b2}
+.modal-box,.mapWindow,.notification,#toast,#message,#dialog.manual #message,#pauseOverlay .choosing #langList{background:#15192a}
+.modal-box h2,.mapWindow h2{color:#fff0ce;letter-spacing:.01em;text-align:left}
+#dialog.manual h2{letter-spacing:.01em;text-align:left}
+.modal-box h2{padding-bottom:3px}
+.modal-box h2:after{content:"";position:absolute;left:16px;right:16px;height:1px;background:#333747;display:block;margin-top:5px}
+#pauseOverlay label,.modal-box .slider-row,#message,.choice{color:#e3dfd4}
+.slider-row output{color:#a2d7bd}
+button:not(.mapButton,.square,#skip),#dialog.overwrite .modal-actions #cancel,#langList button[aria-selected=true]{
+ background:#22273a;color:#fff0d6!important;border:0;box-shadow:none;transform:none
+}
+#langList button[aria-selected=true]{color:#9bdfc2!important}
+#resumeButton:not(:disabled),#ok:not(:disabled){background:#713938}
+button:disabled:not(.square,.mapButton){color:#85899b!important;background:#191d2b}
+button:not(.mapButton,.square,#skip):is(:hover,:focus-visible):enabled{background:#404052!important;box-shadow:inset 3px 0 #ffc078!important;outline:0!important}
+.mapButton:is(:hover,:focus-visible),.square:is(:hover,:focus-visible){box-shadow:inset 0 -2px #ffc078!important}
+#dialog.manual kbd,kbd,#idle kbd{background:#f6dfb7;color:#241c23;border:0;border-radius:0;box-shadow:0 2px #896351}
+#pauseOverlay input[type=range]{background:linear-gradient(to right,#98d9bb var(--v),#363d51 var(--v));height:4px;border:0}
+#pauseOverlay input[type=range]::-webkit-slider-thumb{background:#f5e3c7;height:14px;width:12px;border:none;box-shadow:none}
+#pauseOverlay input[type=checkbox]{appearance:none;width:28px;height:14px;border:0;box-shadow:inset 12px 0 #b8b1ae;background:#363d51}
+#pauseOverlay input[type=checkbox]:checked{box-shadow:inset -12px 0 #87dcb7}
+#pauseOverlay input[type=checkbox]::after,#pauseOverlay input[type=checkbox]::before{display:none}
+#pauseOverlay input:focus-visible{outline:2px solid #ffc078;outline-offset:4px}
+#mapOverlay .mapWindow{background:#101425}
+#miniMap,#coin{image-rendering:pixelated}

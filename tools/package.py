@@ -41,7 +41,7 @@ def bundle(replay):
  assert '<script src' not in page and 'rel="stylesheet"' not in page
  return page
 game=bundle(False)
-(out/'SnakeTheBox_v0.9.4.3.html').write_text(game,encoding='utf8')
+(out/'SnakeTheBox_v0.9.4.4.html').write_text(game,encoding='utf8')
 with tempfile.TemporaryDirectory() as tmp:
  tour=Path(tmp)/'tour.json'
  reel=Path(tmp)/'reel.json'
@@ -51,5 +51,4 @@ with tempfile.TemporaryDirectory() as tmp:
   subprocess.run(['node',tools/'record.cjs',tour,reel],check=True)
  source=json.dumps(bundle(True),ensure_ascii=False).replace('<',r'\u003c')
  viewer=(tools/'viewer.html').read_text(encoding='utf8').replace('__RECORD__',reel.read_text(encoding='utf8')).replace('__SOURCE__',source)
- (out/'SnakeTheBox_Replay_v0.9.4.3.html').write_text(viewer,encoding='utf8')
-
+ (out/'SnakeTheBox_Replay_v0.9.4.4.html').write_text(viewer,encoding='utf8')
